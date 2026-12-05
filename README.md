@@ -1,7 +1,7 @@
 # Bilibili / YouTube / 视频号 / 通义听悟 一键复制全部字幕
 
 [![Tampermonkey](https://img.shields.io/badge/Tampermonkey-用户脚本-00485b?logo=tampermonkey)](https://www.tampermonkey.net/)
-[![Version](https://img.shields.io/badge/version-2.9.8-00aeec)](./bilibili-copy-subtitles.user.js)
+[![Version](https://img.shields.io/badge/version-2.9.9-00aeec)](./bilibili-copy-subtitles.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 一个轻量的油猴脚本，同时支持 **Bilibili**、**YouTube**、**微信视频号** 和 **通义听悟**。打开有字幕的视频，点击页面左下角的 **复制全部字幕**，即可把整理后的纯文字字幕复制到剪贴板；视频号则通过分享链接把视频语音转成文字；通义听悟则在转写详情页一键复制整篇转写稿。
@@ -741,6 +741,12 @@ https://tingwu.aliyun.com/*
 - **三路子智能体审查修复**：P1（识别后 `render()`→`runSearch()`，历史检索词下不再误显“没有匹配”）、P2（置顶口径/去重/按页容错/回填 prune/测试路径）、P3（title 文案、死常量、allowed 提前、运行中 Esc 取消、楼中楼页数上限、ps 常量）；审查同时发现并修复“limit=0 时服务端持续返满页会无限翻页”的隐患（新增 total 兜底）。
 - **验证**（IAB 真实网络）：无字幕视频 Ctrl+F 直接列出 3 句伪时间行（12301s 精确均摊）；输入“线代”`1/1 命中`；有字幕视频打开即 235 条全量、输入筛选、清空回全量；评论区双按钮真实复制 31,525/40,480 字符（无字幕/有字幕两分支）。
 - **单测**：新增 comment-copy.test.js 30 组（置顶去重/不占额度/按页容错/首页失败/silent/截断文案）、subtitle-find.test.js 补 5 组分句用例；仓库累计 20+33+46+20+30 = 149 组断言全过。
+
+`2.9.9`（越界时间戳不再从头播放）：
+
+- **复现**：`BV1FShNzVErn?t=19590` 的视频实际时长只有 19289 秒，旧逻辑会把进度夹到 exact duration，视频进入 `ended` 后再点播放便从 0 开始。
+- **修复**：定位目标改为结尾前 1 秒；若播放器晚一点又把进度重置到结尾，会自动再次纠正，并提示“时间戳超出视频时长，已定位到结尾”。
+- **测试**：`subtitle-seek.test.js` 增至 37 组，新增越界夹取、播放器时长比真实 media 时长多约 1 秒、晚重置到结尾后纠正等用例。
 
 `2.9.8`（时间戳链接定位修复）：
 

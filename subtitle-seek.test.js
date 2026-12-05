@@ -190,6 +190,14 @@ console.log('\n--- seekActivePlayerOnce ---');
 }
 {
   const video = makeVideo();
+  const h = makeHarness({ video, player: makePlayer(video, { getDuration: () => 101 }) });
+  t('超出时长仍返回成功', h.seekActivePlayerOnce(120), true);
+  t('超出时长定位到结尾前 1 秒', video.currentTime, 99);
+  h.seekActivePlayerOnce(100);
+  t('正好结尾也避开 ended 状态', video.currentTime, 99);
+}
+{
+  const video = makeVideo();
   const player = makePlayer(video, { seek() { throw new Error('not ready'); } });
   const h = makeHarness({ player, video });
   t('player.seek 抛错时回退 video', h.seekActivePlayerOnce(42), true);
@@ -226,6 +234,19 @@ console.log('\n--- URL 时间戳定位 ---');
   h.advance(3000);
   h.flushAll();
   t('稳定后停止轮询', h.getState(), null);
+}
+{
+  const video = makeVideo();
+  const h = makeHarness({
+    href: 'https://www.bilibili.com/video/BV1xx/?t=120',
+    player: makePlayer(video),
+  });
+  h.scheduleUrlTimestampSeek();
+  t('URL 时间戳越界时定位到结尾前 1 秒', video.currentTime, 99);
+  video.currentTime = 100;
+  video.ended = true;
+  h.flushOne();
+  t('播放器晚重置到结尾时再次纠正', video.currentTime, 99);
 }
 {
   const video = makeVideo();
