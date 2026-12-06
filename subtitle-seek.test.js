@@ -34,6 +34,7 @@ const FUNCTION_NAMES = [
   'parseTimestampValue',
   'getUrlTimestamp',
   'cancelUrlTimestampSeek',
+  'scheduleUrlTimestampTick',
   'tickUrlTimestampSeek',
   'scheduleUrlTimestampSeek',
   'installUrlTimestampSeek',
@@ -88,9 +89,12 @@ function makeHarness(options = {}) {
     Math,
   };
   const code = `let seekRequestSeq = 0;
+let seekRetryTimer = 0;
 let activeVideoCache = null;
 let urlTimestampHandledKey = '';
 let urlTimestampState = null;
+let urlTimestampCacheHref = '';
+let urlTimestampCache = null;
 ${FUNCTION_NAMES.map(extract).join('\n')}
 return { ${FUNCTION_NAMES.join(', ')}, getUrlTimestampState: () => urlTimestampState };`;
   const api = new Function(...Object.keys(context), code)(...Object.values(context));
@@ -275,6 +279,15 @@ console.log('\n--- URL 时间戳定位 ---');
   h.history.pushState({}, '', '/video/BV1xx/?t=90');
   h.flushAll();
   t('SPA pushState 后重新定位', video.currentTime, 90);
+}
+{
+  const video = makeVideo({ readyState: 0, duration: NaN });
+  const h = makeHarness({ href: 'https://www.bilibili.com/video/BV1xx/?t=60' });
+  h.scheduleUrlTimestampSeek();
+  h.scheduleUrlTimestampTick(0);
+  h.scheduleUrlTimestampTick(0);
+  h.scheduleUrlTimestampTick(0);
+  t('媒体事件与轮询共用同一个定时器', h.timerCount(), 1);
 }
 
 console.log(`\n结果: ${pass} 通过, ${fail} 失败`);

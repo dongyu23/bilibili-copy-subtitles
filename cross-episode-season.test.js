@@ -117,7 +117,8 @@ function check(name, ok, detail) {
   // ===== 二、挂载条件 mountEpisodeButton：DOM 桩探针 =====
   console.log('--- mountEpisodeButton：挂载门槛 ---');
   const mountEpisodeButton = new Function('site', 'location', 'unsafeWindowOrWindow', 'document', 'EPISODE_BUTTON_ID',
-    extractFunction('mountEpisodeButton') + '\nreturn mountEpisodeButton;');
+    "let episodeEligibilityKey = ''; let episodeEligibilityState = null; let episodeEligible = false;\n"
+    + extractFunction('mountEpisodeButton') + '\nreturn mountEpisodeButton;');
   const runMount = ({ pages, season, pathname = '/video/BV1aeUWYUEiT/' }) => {
     const probed = [];
     const doc = {
@@ -126,7 +127,7 @@ function check(name, ok, detail) {
       createElement: () => ({ style: {}, addEventListener: () => {}, appendChild: () => {} }),
     };
     mountEpisodeButton('bilibili', { pathname },
-      () => ({ __INITIAL_STATE__: { videoData: { pages, ...(season ? { ugc_season: season } : {}) } } }),
+      () => ({ __INITIAL_STATE__: { videoData: { bvid: 'BV1aeUWYUEiT', pages, ...(season ? { ugc_season: season } : {}) } } }),
       doc, 'test-episode-button')();
     return probed.includes('.video-pod .header-top');
   };

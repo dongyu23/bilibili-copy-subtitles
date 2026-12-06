@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         一键复制视频全部字幕（B站 / YouTube / 视频号）
 // @namespace    https://github.com/dongyu23/bilibili-copy-subtitles
-// @version      2.9.9
-// @description  一键复制 Bilibili / YouTube / 微信视频号 / 通义听悟的纯文字内容，去除时间戳和字幕边界并保留正文标点；无字幕视频可回退到 StepFun 语音识别（视频号经元宝解析直链后整包送识别），支持上传本地音视频文件转文字，Key 图形化配置、端点与调试设置、识别进度、耗时统计与缓存留存时间。v2 新增章节选择、流式分段识别、断点续传与独立工作标签页隔离，超长视频不再撑爆渲染进程；v2.2 起有字幕且带章节的 B 站视频同样支持按章节勾选复制，输出带【章节名】分隔；字幕直链过期（CDN 403）时自动换链重试；v2.3 新增跨集复制：多分P（按选集分段而非按章节分段）的视频可在右侧“视频选集”旁一键勾选集数，逐集获取字幕并按 【Pn】【标题】 分段拼接复制；v2.4 起跨集复制中无字幕的集自动回退 StepFun 语音识别（与单视频链路同缓存键，识别结果按集留存，重复复制不重复计费），平台有字幕的集一律原样使用平台数据；v2.5.1 修复行拼接空格：西文行间与标点后不再粘字；v2.5.2 起无标点字幕的每两条之间也保留一个基础空格（字幕逐条轮番出现，条与条即自然断句点；已有标点的边界不重复加），让 AI 字幕等无标点文本也有清晰的句间边界。v2.6 新增通义听悟转写页适配：/doc/transcripts、/discover/transcripts、/doc/share 三种路由一键复制转写纯文字。v2.6.1 加固请求层：全部 8 处 fetch 均有兜底与错误分类，浏览器请求失败自动回退油猴通道，底层网络错误翻译为可操作的中文提示（区分代理/扩展/@connect/超时），服务端错误不再被误报成连接问题。v2.7 新增字幕检索：B 站视频页按 Ctrl/Cmd+F 弹出检索框，索引当前分P字幕，命中项带时间点，可上下切换并跳转播放进度，检索词跨开关保留；同时修复字幕直链过期时仅 403 才换链的问题（传输层失败也会换新链重试）。v2.7.1 检索面板新增「全部字幕」模式：不输入关键字也可逐条点击字幕跳转；缓存改为以原始字幕行为唯一来源，整篇/章节/检索/跨集四方共用一份，章节复制不再重复拉取与重复占用。v2.7.2 降低长视频字幕卡顿：命中列表改为与全量字幕同一套窗口化渲染（按 200 条一批滚动续载，实测高频词「的」919 命中从一次性建 919 行降到 200 行）；持久层缓存写入延后到空闲帧，不再占点击/按键的关键路径。v2.7.3 缩小字幕缓存体积并设条目上限：字幕行改为制表符分隔的紧凑文本（落盘体积约为 JSON 数组的 0.57，实测 296 条 15KB→9KB），条目数上限 8、超额按写入顺序淘汰，避免看过的视频一多把 sessionStorage/GM 存储撑爆。v2.7.4 修复生产环境输入延迟：字幕行缓存不再写入 GM 持久层（其 chrome.storage 写入是同步桥接，延后到空闲帧执行时会阻塞主线程数百毫秒，正好落在悬停进度条/按播放暂停的时刻，已实测复现 703ms 阻塞并修复）；另修 sessionStorage 配额满时淘汰失效的问题。v2.7.5 主控件新增清除缓存按钮（🗑，与齿轮并列，带确认）；启动时自动清理旧版写入的 GM 字幕行残留，无需手动操作。v2.8.0 跨集复制支持合集（ugc_season）：合集视频右侧同样是“视频选集”面板但每集是独立 BV，此前入口不显示；现在合集视频同样挂出「跨集复制」，集数列表按合集小节分组、标记当前集，逐集以各自 bvid+cid 走 WBI 签名接口取字幕（与单视频链路同缓存键），无字幕集同样回退 StepFun 语音识别，输出仍按 【Pn】【标题】 分段；合集面板小节头带「全选本节/取消本节」整节勾选，与全部选集、单集勾选三方联动；选集缓存键升级 video-pages-v2（旧缓存把合集存成了“仅 1 个分P”，会挡住合集分支）；同时整理左下角主控件：统一盒模型消除右缘参差，齿轮与清缓存合并为一行，间距与内边距统一。v2.9.0 新增评论复制（默认关闭，设置里勾选开启）：开启后 B 站视频页评论区标题旁出现「复制评论区 / 复制评论和字幕」两个按钮（评论区组件 Shadow DOM 内，巡检自动重建），按热度/时间抓取评论为纯文本，置顶评论置前标注，UP 主及 UP 主赞过有标记，可选包含楼中楼（缩进显示）与抓取上限（前100/300/1000/全部），组合模式输出【字幕】【评论】两段（无字幕时先自动语音识别生成字幕段——与单视频同链路同缓存不重复计费，未配置 Key 或取消识别则仅评论并注明原因），访客可用按热度排序，按时间排序需登录；访客态评论接口每页仅放行前 3 条（登录后可获取更多，脚本会明示截断）；置顶评论不占抓取额度且自动去重；评论翻页具备按页容错与单线程楼中楼翻页上限。字幕检索面板打开即展示全部字幕列表——输入关键字自动筛选、清空自动回全量（无模式开关），已语音识别过的视频打开面板自动回填识别结果（免点按钮），左下角新增「字幕列表」按钮一键打开全量字幕视图。字幕跨集与评论抓取的页/集间停顿全部改为随机抖动（200–500ms），无固定节拍特征。油猴菜单新增「复制评论区」入口。v2.9.7 修复批量复制时多个无字幕集只识别第一个、其余全部失败：音轨接口改走 WBI 签名 playurl（未签名接口连续请求易被 412 风控，为主因），获取失败 1.2 秒后自动重试一次，语音识别集之间加 2.5 秒冷却（识别期间的几十个 CDN 请求让下一集 playurl 易触发瞬时风控），失败集在结果提示中注明具体原因。v2.9.8 修复点击带时间戳的 B 站链接时播放器从 0 起播的问题：加载/SPA 路由变化后等待播放器就绪并复核定位，同时字幕检索跳转优先使用播放器 API 并在元数据未就绪时重试。v2.9.9 修复时间戳超出视频时长时定位到 exact duration 导致按播放从头开始的问题，改为定位到结尾前 1 秒并提示。v2.9.6 三路静态复审后 P1/P2 全量落地：检索面板 ↑↓ 改增量更新且修当前项>200 条丢失（focusIndex 起批+ensureRendered）；GM 持久层帽补全 pages/chapters 前缀并整体下沉 idle（写缓存同步段不再枚举 GM 全键）；体积判断改真实字节（中文 UTF-16 length 低估约 3 倍）；ASR 断点加 256KB 帽+启动过期清扫；整文件退化路径分片改惰性物化（6.9h 视频峰值 0.8-1.2GB 减半）+ 超大文件前置提示；上传转文字重采样搬进 OfflineAudioContext（主线程 90 分钟约 7s 冻结归零）+去 500MB 白拷+Float32→Int16 分块让出；Ctrl+F 离开视频页放行原生查找；两个章节面板分支均加等待提示；BODY/会话帽两段合并为 enforceSessionCap（配额恢复删到帽-1）；清除缓存 idle 加 2s 兜底+文案如实；内存命中补 TTL 检查；base64 按 3 倍数分块（消 16MB 中间串）；进度面板 timer 挂面板元素（双 ASR 流互不干扰）+自清；mountButton observer 挂载即断开；听悟按钮离开转写页摘除；设置面板关闭动画窗口重开闪没修复；播放器 URL 捕获加 bilibili.com 预筛；巡检按 site 门控；章节归桶双指针化；评论区入口改单例重附+委托点击+style 注入 hover（重渲染零分配）。v2.9.5 卡顿根修（三路子智能体审计）：字幕拼接 O(n²) 二次方修复（cons-string+正则 $ 锚每轮 flatten，实测 3.2 万行 3.9s→9.5ms，约 400 倍，输出逐字节等价——长课程视频点复制时主线程被烧穿的主因）；合集切集后 bvid/cid 错配修复（原先 100% 触发 10 秒空等，“多次回退后按按钮卡死”的主因），播放器 URL 等待从 10 秒缩到 3 秒；GM 持久层加 120 条帽+空闲写入去掉 5 秒强制超时+清除缓存分批 idle 删除（同步 GM 桥随历史累积阻塞交互帧的主因）；识别全文的会话缓存 24→8 条（防撑爆配额后缓存静默失效）；评论区巡检同值不写样式；修正 WBI 签名 md5 字节序（10 组向量全错→全对，B 站服务端宽容未暴露）、WBI key 内存缓存类型错误、配额恢复幽灵键；移除检索词跨面板保留。v2.9.4 性能修复（越用越卡）：字幕等待轮询不再每轮全量重扫资源表（原先 100 轮×每轮几百次 URL 解析，正好烧在悬停进度条/播放操作时刻）；内存缓存加 48 条 LRU 上限（长会话 SPA 看视频不再无限驻留）；sessionStorage 的字幕列表/识别结果条目加 24 条上限（防逼近配额后每次写大 JSON 卡顿）。v2.9.2 设置面板重新设计：Shadow DOM 隔离、左导航四分区（语音识别/视频号/功能开关/字幕缓存）、所有设置即时生效（无保存按钮，文本 400ms 防抖自动存）、checkbox 升级为开关、高级项与长说明默认折叠、Esc/遮罩/✕ 关闭、开合动画、跟随系统暗色。
+// @version      2.10.0
+// @description  一键复制 Bilibili / YouTube / 微信视频号 / 通义听悟的纯文字内容，去除时间戳和字幕边界并保留正文标点；无字幕视频可回退到 StepFun 语音识别（视频号经元宝解析直链后整包送识别），支持上传本地音视频文件转文字，Key 图形化配置、端点与调试设置、识别进度、耗时统计与缓存留存时间。v2 新增章节选择、流式分段识别、断点续传与独立工作标签页隔离，超长视频不再撑爆渲染进程；v2.2 起有字幕且带章节的 B 站视频同样支持按章节勾选复制，输出带【章节名】分隔；字幕直链过期（CDN 403）时自动换链重试；v2.3 新增跨集复制：多分P（按选集分段而非按章节分段）的视频可在右侧“视频选集”旁一键勾选集数，逐集获取字幕并按 【Pn】【标题】 分段拼接复制；v2.4 起跨集复制中无字幕的集自动回退 StepFun 语音识别（与单视频链路同缓存键，识别结果按集留存，重复复制不重复计费），平台有字幕的集一律原样使用平台数据；v2.5.1 修复行拼接空格：西文行间与标点后不再粘字；v2.5.2 起无标点字幕的每两条之间也保留一个基础空格（字幕逐条轮番出现，条与条即自然断句点；已有标点的边界不重复加），让 AI 字幕等无标点文本也有清晰的句间边界。v2.6 新增通义听悟转写页适配：/doc/transcripts、/discover/transcripts、/doc/share 三种路由一键复制转写纯文字。v2.6.1 加固请求层：全部 8 处 fetch 均有兜底与错误分类，浏览器请求失败自动回退油猴通道，底层网络错误翻译为可操作的中文提示（区分代理/扩展/@connect/超时），服务端错误不再被误报成连接问题。v2.7 新增字幕检索：B 站视频页按 Ctrl/Cmd+F 弹出检索框，索引当前分P字幕，命中项带时间点，可上下切换并跳转播放进度，检索词跨开关保留；同时修复字幕直链过期时仅 403 才换链的问题（传输层失败也会换新链重试）。v2.7.1 检索面板新增「全部字幕」模式：不输入关键字也可逐条点击字幕跳转；缓存改为以原始字幕行为唯一来源，整篇/章节/检索/跨集四方共用一份，章节复制不再重复拉取与重复占用。v2.7.2 降低长视频字幕卡顿：命中列表改为与全量字幕同一套窗口化渲染（按 200 条一批滚动续载，实测高频词「的」919 命中从一次性建 919 行降到 200 行）；持久层缓存写入延后到空闲帧，不再占点击/按键的关键路径。v2.7.3 缩小字幕缓存体积并设条目上限：字幕行改为制表符分隔的紧凑文本（落盘体积约为 JSON 数组的 0.57，实测 296 条 15KB→9KB），条目数上限 8、超额按写入顺序淘汰，避免看过的视频一多把 sessionStorage/GM 存储撑爆。v2.7.4 修复生产环境输入延迟：字幕行缓存不再写入 GM 持久层（其 chrome.storage 写入是同步桥接，延后到空闲帧执行时会阻塞主线程数百毫秒，正好落在悬停进度条/按播放暂停的时刻，已实测复现 703ms 阻塞并修复）；另修 sessionStorage 配额满时淘汰失效的问题。v2.7.5 主控件新增清除缓存按钮（🗑，与齿轮并列，带确认）；启动时自动清理旧版写入的 GM 字幕行残留，无需手动操作。v2.8.0 跨集复制支持合集（ugc_season）：合集视频右侧同样是“视频选集”面板但每集是独立 BV，此前入口不显示；现在合集视频同样挂出「跨集复制」，集数列表按合集小节分组、标记当前集，逐集以各自 bvid+cid 走 WBI 签名接口取字幕（与单视频链路同缓存键），无字幕集同样回退 StepFun 语音识别，输出仍按 【Pn】【标题】 分段；合集面板小节头带「全选本节/取消本节」整节勾选，与全部选集、单集勾选三方联动；选集缓存键升级 video-pages-v2（旧缓存把合集存成了“仅 1 个分P”，会挡住合集分支）；同时整理左下角主控件：统一盒模型消除右缘参差，齿轮与清缓存合并为一行，间距与内边距统一。v2.9.0 新增评论复制（默认关闭，设置里勾选开启）：开启后 B 站视频页评论区标题旁出现「复制评论区 / 复制评论和字幕」两个按钮（评论区组件 Shadow DOM 内，巡检自动重建），按热度/时间抓取评论为纯文本，置顶评论置前标注，UP 主及 UP 主赞过有标记，可选包含楼中楼（缩进显示）与抓取上限（前100/300/1000/全部），组合模式输出【字幕】【评论】两段（无字幕时先自动语音识别生成字幕段——与单视频同链路同缓存不重复计费，未配置 Key 或取消识别则仅评论并注明原因），访客可用按热度排序，按时间排序需登录；访客态评论接口每页仅放行前 3 条（登录后可获取更多，脚本会明示截断）；置顶评论不占抓取额度且自动去重；评论翻页具备按页容错与单线程楼中楼翻页上限。字幕检索面板打开即展示全部字幕列表——输入关键字自动筛选、清空自动回全量（无模式开关），已语音识别过的视频打开面板自动回填识别结果（免点按钮），左下角新增「字幕列表」按钮一键打开全量字幕视图。字幕跨集与评论抓取的页/集间停顿全部改为随机抖动（200–500ms），无固定节拍特征。油猴菜单新增「复制评论区」入口。v2.9.7 修复批量复制时多个无字幕集只识别第一个、其余全部失败：音轨接口改走 WBI 签名 playurl（未签名接口连续请求易被 412 风控，为主因），获取失败 1.2 秒后自动重试一次，语音识别集之间加 2.5 秒冷却（识别期间的几十个 CDN 请求让下一集 playurl 易触发瞬时风控），失败集在结果提示中注明具体原因。v2.9.8 修复点击带时间戳的 B 站链接时播放器从 0 起播的问题：加载/SPA 路由变化后等待播放器就绪并复核定位，同时字幕检索跳转优先使用播放器 API 并在元数据未就绪时重试。v2.9.9 修复时间戳超出视频时长时定位到 exact duration 导致按播放从头开始的问题，改为定位到结尾前 1 秒并提示。v2.10.0 性能根治：脚本提前到 document-start 抢占时间戳定位、UI 延后初始化；评论开关/TTL/隐藏状态改为内存缓存，B 站巡检降为 3 秒且跳过隐藏页；URL 时间戳媒体事件与轮询共用单定时器；内存缓存增加 16MB 字节帽，字幕淘汰不再穿同步 GM 桥；ASR 修复描述符字节预算失效并改为 8MB 分片/3 并发，Range 强制 206 防止 CDN 忽略范围时整文件物化，章节切换即时收束音频，SSE 超时覆盖整个 body，断点改存 sessionStorage。v2.9.6 三路静态复审后 P1/P2 全量落地：检索面板 ↑↓ 改增量更新且修当前项>200 条丢失（focusIndex 起批+ensureRendered）；GM 持久层帽补全 pages/chapters 前缀并整体下沉 idle（写缓存同步段不再枚举 GM 全键）；体积判断改真实字节（中文 UTF-16 length 低估约 3 倍）；ASR 断点加 256KB 帽+启动过期清扫；整文件退化路径分片改惰性物化（6.9h 视频峰值 0.8-1.2GB 减半）+ 超大文件前置提示；上传转文字重采样搬进 OfflineAudioContext（主线程 90 分钟约 7s 冻结归零）+去 500MB 白拷+Float32→Int16 分块让出；Ctrl+F 离开视频页放行原生查找；两个章节面板分支均加等待提示；BODY/会话帽两段合并为 enforceSessionCap（配额恢复删到帽-1）；清除缓存 idle 加 2s 兜底+文案如实；内存命中补 TTL 检查；base64 按 3 倍数分块（消 16MB 中间串）；进度面板 timer 挂面板元素（双 ASR 流互不干扰）+自清；mountButton observer 挂载即断开；听悟按钮离开转写页摘除；设置面板关闭动画窗口重开闪没修复；播放器 URL 捕获加 bilibili.com 预筛；巡检按 site 门控；章节归桶双指针化；评论区入口改单例重附+委托点击+style 注入 hover（重渲染零分配）。v2.9.5 卡顿根修（三路子智能体审计）：字幕拼接 O(n²) 二次方修复（cons-string+正则 $ 锚每轮 flatten，实测 3.2 万行 3.9s→9.5ms，约 400 倍，输出逐字节等价——长课程视频点复制时主线程被烧穿的主因）；合集切集后 bvid/cid 错配修复（原先 100% 触发 10 秒空等，“多次回退后按按钮卡死”的主因），播放器 URL 等待从 10 秒缩到 3 秒；GM 持久层加 120 条帽+空闲写入去掉 5 秒强制超时+清除缓存分批 idle 删除（同步 GM 桥随历史累积阻塞交互帧的主因）；识别全文的会话缓存 24→8 条（防撑爆配额后缓存静默失效）；评论区巡检同值不写样式；修正 WBI 签名 md5 字节序（10 组向量全错→全对，B 站服务端宽容未暴露）、WBI key 内存缓存类型错误、配额恢复幽灵键；移除检索词跨面板保留。v2.9.4 性能修复（越用越卡）：字幕等待轮询不再每轮全量重扫资源表（原先 100 轮×每轮几百次 URL 解析，正好烧在悬停进度条/播放操作时刻）；内存缓存加 48 条 LRU 上限（长会话 SPA 看视频不再无限驻留）；sessionStorage 的字幕列表/识别结果条目加 24 条上限（防逼近配额后每次写大 JSON 卡顿）。v2.9.2 设置面板重新设计：Shadow DOM 隔离、左导航四分区（语音识别/视频号/功能开关/字幕缓存）、所有设置即时生效（无保存按钮，文本 400ms 防抖自动存）、checkbox 升级为开关、高级项与长说明默认折叠、Esc/遮罩/✕ 关闭、开合动画、跟随系统暗色。
 // @author       dongyu23
 // @homepageURL  https://github.com/dongyu23/bilibili-copy-subtitles
 // @supportURL   https://github.com/dongyu23/bilibili-copy-subtitles/issues
@@ -37,7 +37,7 @@
 // @connect      yuanbao.tencent.com
 // @connect      finder.video.qq.com
 // @connect      tingwu.aliyun.com
-// @run-at       document-idle
+// @run-at       document-start
 // @license      MIT
 // @downloadURL  https://raw.githubusercontent.com/dongyu23/bilibili-copy-subtitles/main/bilibili-copy-subtitles.user.js
 // @updateURL    https://raw.githubusercontent.com/dongyu23/bilibili-copy-subtitles/main/bilibili-copy-subtitles.user.js
@@ -72,11 +72,14 @@
   const SUBTITLE_LINES_MAX_ENTRIES = 8;
   const FIND_PANEL_HOST_ID = 'bili-subtitle-find-host';
   // 上次的检索词：关掉面板再按 Ctrl+F 时恢复，与浏览器原生查找栏的体验一致。
-  // 内存缓存上限（LRU）：B 站是 SPA，长会话连续看视频不刷新页面，无上限的 Map 会把
-  // 每个看过的视频的 meta/body/pages 全部驻留（“越用越卡”的来源之一）。命中/写入
-  // 都 touch，超限删最旧；淘汰只是多一次 sessionStorage 读取，无正确性影响。
+  // 内存缓存同时按条目数与真实近似字节封顶（LRU）。长视频字幕/ASR 全文单条
+  // 可能数百 KB，只限 48 条仍可能长期驻留数十 MB，造成 GC 停顿。
   const MEMORY_CACHE_MAX = 48;
+  const MEMORY_CACHE_MAX_BYTES = 16 * 1024 * 1024;
+  const MEMORY_CACHE_MAX_VALUE_BYTES = 4 * 1024 * 1024;
   const memoryCache = new Map();
+  const memoryCacheBytes = new Map();
+  let memoryCacheTotalBytes = 0;
   const touchMemoryCache = fullKey => {
     const hit = memoryCache.get(fullKey);
     if (hit !== undefined && fullKey !== memoryCache.keys().next().value) {
@@ -84,9 +87,29 @@
       memoryCache.set(fullKey, hit);
     }
   };
+  const deleteMemoryCache = fullKey => {
+    memoryCacheTotalBytes -= memoryCacheBytes.get(fullKey) || 0;
+    memoryCacheBytes.delete(fullKey);
+    memoryCache.delete(fullKey);
+  };
+  const setMemoryCache = (fullKey, entry, bytes) => {
+    const size = Math.max(0, Number(bytes) || 0);
+    memoryCacheTotalBytes += size - (memoryCacheBytes.get(fullKey) || 0);
+    memoryCacheBytes.set(fullKey, size);
+    memoryCache.delete(fullKey);
+    memoryCache.set(fullKey, entry);
+    evictMemoryCache();
+  };
+  const clearMemoryCache = () => {
+    memoryCache.clear();
+    memoryCacheBytes.clear();
+    memoryCacheTotalBytes = 0;
+  };
   const evictMemoryCache = () => {
-    while (memoryCache.size > MEMORY_CACHE_MAX) {
-      memoryCache.delete(memoryCache.keys().next().value);
+    while (memoryCache.size > MEMORY_CACHE_MAX || memoryCacheTotalBytes > MEMORY_CACHE_MAX_BYTES) {
+      const oldest = memoryCache.keys().next().value;
+      if (oldest === undefined) break;
+      deleteMemoryCache(oldest);
     }
   };
   const playerApiUrls = [];
@@ -138,10 +161,11 @@
   // 默认不内置 Key：首次使用无字幕视频时会自动弹出配置面板，Key 仅保存在浏览器本地。
   const DEFAULT_ASR_API_KEY = '';
   // B 站 DASH 音轨为自包含 fMP4（ftyp+moov+sidx+moof/mdat），按 moof 边界分片后每片都可独立识别。
-  const MAX_AUDIO_CHUNK_BYTES = 12 * 1024 * 1024;
+  const MAX_AUDIO_CHUNK_BYTES = 8 * 1024 * 1024;
   // 分片之间无依赖，可并行送识别；StepFun 未公布单 Key 并发上限，保守取 3，触发限流再调低。
   const ASR_CONCURRENCY = 3;
   const ASR_REQUEST_TIMEOUT_MS = 4 * 60 * 1000;
+  const MAX_WHOLE_AUDIO_BYTES = 512 * 1024 * 1024;
 
   // ===== Fork v2：章节选择 / 流式分段下载 / 断点续传 / 独立工作标签页 =====
   const CHAPTER_CACHE_PREFIX = 'video-chapters-v1:';
@@ -166,10 +190,17 @@
     { label: '永久', value: -1 },
   ];
 
+  let cacheTtlMsCache = null;
   function getCacheTtlMs() {
+    if (cacheTtlMsCache !== null) return cacheTtlMsCache;
     const value = Number(GM_getValue(CACHE_TTL_SETTING, 0));
-    if (Number.isNaN(value)) return 0;
-    return CACHE_TTL_OPTIONS.some(option => option.value === value) ? value : 0;
+    cacheTtlMsCache = CACHE_TTL_OPTIONS.some(option => option.value === value) ? value : 0;
+    return cacheTtlMsCache;
+  }
+  function setCacheTtlMs(value) {
+    const num = Number(value);
+    cacheTtlMsCache = CACHE_TTL_OPTIONS.some(option => option.value === num) ? num : 0;
+    GM_setValue(CACHE_TTL_SETTING, cacheTtlMsCache);
   }
 
   // ===== 可配置项：识别端点 / 语言 / 调试 / 元宝 Cookie =====
@@ -187,8 +218,17 @@
     return GM_getValue(DEBUG_SETTING, false) === true;
   }
 
+  let commentCopyEnabledCache = null;
   function getCommentCopyEnabled() {
-    return GM_getValue(COMMENT_COPY_SETTING, false) === true;
+    if (commentCopyEnabledCache === null) {
+      commentCopyEnabledCache = GM_getValue(COMMENT_COPY_SETTING, false) === true;
+    }
+    return commentCopyEnabledCache;
+  }
+  function setCommentCopyEnabled(value) {
+    commentCopyEnabledCache = value === true;
+    GM_setValue(COMMENT_COPY_SETTING, commentCopyEnabledCache);
+    if (site === 'bilibili') mountCommentButtons();
   }
 
   function getYuanbaoCookie() {
@@ -770,7 +810,7 @@
       //（原先只有 GM 层做过期检查，内存层放行）。
       const ttl = getCacheTtlMs();
       if (ttl > 0 && Date.now() - Date.parse(memory.cachedAt) > ttl) {
-        memoryCache.delete(fullKey);
+        deleteMemoryCache(fullKey);
         return null;
       }
       touchMemoryCache(fullKey);
@@ -781,8 +821,13 @@
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Object.prototype.hasOwnProperty.call(parsed, 'value')) {
-          memoryCache.set(fullKey, parsed);
-          evictMemoryCache();
+          const ttl = getCacheTtlMs();
+          if (ttl > 0 && Date.now() - Date.parse(parsed.cachedAt) > ttl) {
+            sessionStorage.removeItem(fullKey);
+            deleteMemoryCache(fullKey);
+            return null;
+          }
+          setMemoryCache(fullKey, parsed, raw.length * 2);
           return parsed.value;
         }
       }
@@ -800,8 +845,7 @@
       const parsed = JSON.parse(raw);
       if (!parsed || !Object.prototype.hasOwnProperty.call(parsed, 'value')) return null;
       if (ttl > 0 && Date.now() - Date.parse(parsed.cachedAt) > ttl) return null; // 已过期
-      memoryCache.set(fullKey, parsed);
-      evictMemoryCache();
+      setMemoryCache(fullKey, parsed, raw.length * 2);
       return parsed.value;
     } catch (_) {
       return null;
@@ -837,38 +881,76 @@
     }).sort((a, b) => a.at - b.at);
     for (let i = 0; i < stamped.length - (cap - 1); i += 1) {
       sessionStorage.removeItem(stamped[i].k);
-      memoryCache.delete(stamped[i].k);
+      deleteMemoryCache(stamped[i].k);
     }
   }
 
   const GM_PERSIST_MAX_BYTES = 128 * 1024;
   const GM_PERSIST_MAX_ENTRIES = 120; // GM 持久层条目帽（meta/body/pages/chapters 合计）
-  let gmCapScheduled = false;         // idle 调度去重：连续写缓存只排一次
-  // 真实字节数（UTF-8）：Blob.size 在所有目标浏览器可用；失败兜底 length×2。
+  const gmPersistQueue = new Map();
+  let gmPersistScheduled = false;
+  // 真实字节数（UTF-8）：超长串先快速拒绝，避免为了判断体积再构造一个大 Blob。
   const serializedSizeBytes = str => {
+    if (str.length > GM_PERSIST_MAX_BYTES) return str.length * 2;
     try { return new Blob([str]).size; } catch (_) { return str.length * 2; }
   };
+
+  function drainGmPersist(deadline) {
+    gmPersistScheduled = false;
+    let writes = 0;
+    // 同步 GM 桥每次都可能阻塞；每帧最多 2 次，并给页面主线程留出余量。
+    while (gmPersistQueue.size && writes < 2 && (!deadline || deadline.timeRemaining() > 2)) {
+      const item = gmPersistQueue.entries().next().value;
+      gmPersistQueue.delete(item[0]);
+      try { GM_setValue(item[0], item[1]); } catch (_) { /* 忽略存储异常 */ }
+      writes++;
+    }
+    if (gmPersistQueue.size) { scheduleGmPersist(); return; }
+    try {
+      if (typeof GM_listValues === 'function' && typeof GM_deleteValue === 'function') {
+        const keys = GM_listValues().filter(k => CACHE_PREFIXES.some(pref => k.startsWith(pref)));
+        if (keys.length >= GM_PERSIST_MAX_ENTRIES) {
+          const stamped = keys.map(k => {
+            let at = 0;
+            try { at = Date.parse(JSON.parse(GM_getValue(k, '{}')).cachedAt) || 0; } catch (_) {}
+            return { k, at };
+          }).sort((a, b) => a.at - b.at);
+          for (let i = 0; i < stamped.length - (GM_PERSIST_MAX_ENTRIES - 1); i += 1) {
+            if (deadline && deadline.timeRemaining() <= 2) break;
+            try { GM_deleteValue(stamped[i].k); } catch (_) { /* ignore */ }
+          }
+        }
+      }
+    } catch (_) { /* GM 不可用时跳过 */ }
+  }
+  function scheduleGmPersist() {
+    if (gmPersistScheduled || !gmPersistQueue.size) return;
+    gmPersistScheduled = true;
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(drainGmPersist);
+    else window.setTimeout(drainGmPersist, 0);
+  }
 
   function writeCache(prefix, key, value) {
     const fullKey = `${prefix}${key}`;
     const entry = { value, cachedAt: new Date().toISOString() };
-    memoryCache.set(fullKey, entry);
-    evictMemoryCache();
     let serialized;
+    try { serialized = JSON.stringify(entry); } catch (_) { return; }
+    const approxBytes = serialized.length * 2;
+    // 超大值不进入内存/会话缓存，避免一次复制把整页堆到数百 MB。
+    if (approxBytes > MEMORY_CACHE_MAX_VALUE_BYTES) {
+      deleteMemoryCache(fullKey);
+      return;
+    }
+    setMemoryCache(fullKey, entry, approxBytes);
     try {
-      serialized = JSON.stringify(entry);
       sessionStorage.setItem(fullKey, serialized);
     } catch (error) {
-      // 配额满：按本前缀条目帽先删到 cap-1 再重试（原先是两段不一致的相似代码，
-      // 配额恢复只删 1 条常常不够、重试再败即整条缓存静默丢失）。
       if (error && error.name === 'QuotaExceededError') {
         try { enforceSessionCap(prefix, fullKey); } catch (_) { /* 忽略 */ }
-        try { sessionStorage.setItem(fullKey, serialized); } catch (_) { return; }
-      } else {
-        return; // storage may be disabled
+        try { sessionStorage.setItem(fullKey, serialized); } catch (_) { /* 内存缓存仍可用 */ }
       }
+      // storage 不可用时保留内存缓存，不影响本次使用。
     }
-    // 常规写入后的条目帽维持：写满 cap 条时淘汰到 cap-1，未满时零成本。
     try { enforceSessionCap(prefix, fullKey); } catch (_) { /* 存储异常不影响主流程 */ }
     if (getCacheTtlMs() === 0) return;
     if (SESSION_ONLY_PREFIXES.indexOf(prefix) >= 0) return;              // 仅会话级前缀
@@ -876,34 +958,10 @@
     // 原判断对中文识别全文放行约 3 倍体积（43K 中文字符“过关”、实际 ~130KB 落盘，
     // 单次同步 GM 写可回到数百毫秒级）。
     if (serializedSizeBytes(serialized) > GM_PERSIST_MAX_BYTES) return;
-    // GM 持久层条目帽 + 持久化写入：合并为一次 idle 调度。GM_listValues 全键
-    // 枚举随历史线性增长且是同步桥——绝不能留在点击的同步段（v2.9.5 的帽检查
-    // 就犯了这个错），全部下沉到 idle；gmCapScheduled 去重，连续写缓存只排一次。
-    const run = () => {
-      gmCapScheduled = false;
-      try { GM_setValue(fullKey, serialized); } catch (_) { /* 忽略存储异常 */ }
-      try {
-        if (typeof GM_listValues === 'function' && typeof GM_deleteValue === 'function') {
-          const keys = GM_listValues().filter(k => CACHE_PREFIXES.some(pref => k.startsWith(pref)));
-          // 帽=120：覆盖 meta/lines/body/pages/chapters 全部走 GM 的前缀
-          //（v2.9.5 只盖了 meta/body，pages/chapters 每看一视频 +1 无上限）。
-          if (keys.length >= GM_PERSIST_MAX_ENTRIES) {
-            const stamped = keys.map(k => {
-              let at = 0;
-              try { at = Date.parse(JSON.parse(GM_getValue(k, '{}').cachedAt)) || 0; } catch (_) {}
-              return { k, at };
-            }).sort((a, b) => a.at - b.at);
-            for (let i = 0; i < stamped.length - (GM_PERSIST_MAX_ENTRIES - 1); i += 1) {
-              try { GM_deleteValue(stamped[i].k); } catch (_) { /* ignore */ }
-            }
-          }
-        }
-      } catch (_) { /* GM 不可用时跳过 */ }
-    };
-    if (gmCapScheduled) return; // 已有待执行的调度，本条写入由那次顺带完成
-    gmCapScheduled = true;
-    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run);
-    else window.setTimeout(run, 0);
+    // GM 持久化进入真正的队列：连续写多个 key 不丢值，每次 idle 最多处理 2 次
+    // 同步桥调用，避免把播放器操作拖进长任务。
+    gmPersistQueue.set(fullKey, serialized);
+    scheduleGmPersist();
   }
 
   // v2.7.4 起字幕行缓存改为仅会话级（不写 GM 持久层）——GM 的 chrome.storage 写入是
@@ -946,10 +1004,12 @@
     }
   }
 
-  // 清理 GM 持久层：每次 idle 批删 15 键，避免 N 次同步 GM_deleteValue 连环阻塞
+  // 清理 GM 持久层：每次 idle 批删 5 键，避免 N 次同步 GM_deleteValue 连环阻塞
   //（条目随使用历史增长，几百条时点 🗑 就是数秒冻结）。
   function clearAllCaches() {
-    memoryCache.clear();
+    clearMemoryCache();
+    gmPersistQueue.clear();
+    gmPersistScheduled = false;
     try {
       for (const key of Object.keys(sessionStorage)) {
         if (isCacheKey(key)) sessionStorage.removeItem(key);
@@ -961,19 +1021,22 @@
     const gmKeys = listCacheKeys();
     let index = 0;
     const drain = () => {
-      const until = Math.min(index + 15, gmKeys.length);
+      const until = Math.min(index + 5, gmKeys.length);
       for (; index < until; index += 1) {
         try { GM_deleteValue(gmKeys[index]); } catch (_) { /* 忽略存储异常 */ }
       }
       if (index < gmKeys.length) {
         // timeout 兜底：持续繁忙页面上无限期 idle 意味着 GM 层迟迟不删，而
-        // toast 已宣布清完——readCache 会穿透命中旧值。2s 强制执行一批 15 次
+        // toast 已宣布清完——readCache 会穿透命中旧值。2s 强制执行一批 5 次
         // 小删除（毫秒级），远好于永不执行。
         if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(drain, { timeout: 2000 });
         else window.setTimeout(drain, 0);
       }
     };
-    if (gmKeys.length) drain();
+    if (gmKeys.length) {
+      if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(drain, { timeout: 2000 });
+      else window.setTimeout(drain, 0);
+    }
   }
 
   // ===== Fork：章节 / 流式分段 / 断点 =====
@@ -1053,13 +1116,12 @@
             responseType: 'arraybuffer',
             timeout: timeoutMs,
             onload: r => {
-              if (r.status !== 206 && r.status !== 200) { reject(new Error(`HTTP ${r.status}（${host}）`)); return; }
-              if (r.status === 200 && start > 0) { reject(new Error('CDN 不支持 Range')); return; }
+              if (r.status !== 206) { reject(new Error(`CDN 未返回 206（HTTP ${r.status}，${host}）`)); return; }
+              const m = /bytes\s+(\d+)-(\d+)\/(\d+)/i.exec(r.responseHeaders || '');
+              if (!m || Number(m[1]) !== start) { reject(new Error('CDN 返回的 Content-Range 不匹配')); return; }
+              if (end != null && Number(m[2]) > end) { reject(new Error('CDN 返回了超出请求范围的数据')); return; }
               const bytes = new Uint8Array(r.response || []);
-              let total = null;
-              const m = /bytes\s+\d+-\d+\/(\d+)/i.exec(r.responseHeaders || '');
-              if (m) total = Number(m[1]);
-              resolve({ bytes, total });
+              resolve({ bytes, total: Number(m[3]) });
             },
             onerror: () => { gmRangeUsable = false; reject(new Error(`油猴请求失败（${host}）`)); },
             ontimeout: () => { gmRangeUsable = false; reject(new Error(`请求超时（${host}）`)); },
@@ -1077,11 +1139,12 @@
     } catch (error) {
       throw describeRequestError(error, url);
     }
-    if (!resp.ok && resp.status !== 206) throw new Error(`HTTP ${resp.status}（${host}）`);
-    if (resp.status === 200 && start > 0) throw new Error('CDN 不支持 Range');
+    if (resp.status !== 206) throw new Error(`CDN 未返回 206（HTTP ${resp.status}，${host}）`);
+    const m = /bytes\s+(\d+)-(\d+)\/(\d+)/i.exec(resp.headers.get('Content-Range') || '');
+    if (!m || Number(m[1]) !== start) throw new Error('CDN 返回的 Content-Range 不匹配');
+    if (end != null && Number(m[2]) > end) throw new Error('CDN 返回了超出请求范围的数据');
     const bytes = new Uint8Array(await resp.arrayBuffer());
-    const m = /bytes\s+\d+-\d+\/(\d+)/i.exec(resp.headers.get('Content-Range') || '');
-    return { bytes, total: m ? Number(m[1]) : null };
+    return { bytes, total: Number(m[3]) };
   }
 
   // 取音频头部（ftyp+moov+sidx）与 timescale
@@ -1110,6 +1173,7 @@
     let pos = 0;
     let buf = new Uint8Array(0);
     let eof = false;
+    let refreshAttempts = 0;
     while (!eof) {
       while (buf.length < AUDIO_WINDOW_BYTES && pos + buf.length < totalSize) {
         const start = pos + buf.length;
@@ -1119,7 +1183,8 @@
           if (!r.bytes.length) { eof = true; break; }
           buf = concatU8(buf, r.bytes);
         } catch (error) {
-          if (refreshTrack) {
+          if (refreshTrack && refreshAttempts < 2) {
+            refreshAttempts++;
             try {
               const t = await refreshTrack();
               if (t && t.url) { curUrl = t.url; continue; }
@@ -1173,13 +1238,38 @@
     return chunk;
   }
 
-  // 断点：按片落 GM 存储  // 断点：按片落 GM 存储，重跑跳过已完成片
+  // 断点改存 sessionStorage：GM_getValue/GM_setValue 是同步扩展桥，每片识别都
+  // 穿一次会在长视频 ASR 期间周期性卡主线程。会话层仍可在刷新后续传，且天然
+  // 受浏览器约 5MB 配额约束；这里再用条目帽和顺序索引控制增长。
+  const CHECKPOINT_INDEX_KEY = `${CHECKPOINT_PREFIX}__order__`;
+  const CHECKPOINT_MAX_ENTRIES = 128;
+  let checkpointOrderCache = null;
   function checkpointKey(videoKey, selHash, rangeIdx, chunkIdx) {
     return `${CHECKPOINT_PREFIX}${videoKey}|${selHash}|${rangeIdx}|${chunkIdx}`;
   }
+  function loadCheckpointOrder() {
+    if (Array.isArray(checkpointOrderCache)) return checkpointOrderCache;
+    try {
+      const parsed = JSON.parse(sessionStorage.getItem(CHECKPOINT_INDEX_KEY) || '[]');
+      checkpointOrderCache = Array.isArray(parsed) ? parsed.filter(k => typeof k === 'string') : [];
+    } catch (_) { checkpointOrderCache = []; }
+    return checkpointOrderCache;
+  }
+  function saveCheckpointOrder(order) {
+    checkpointOrderCache = order;
+    try { sessionStorage.setItem(CHECKPOINT_INDEX_KEY, JSON.stringify(order)); } catch (_) { /* ignore */ }
+  }
+  function evictOldestCheckpoints(count) {
+    const order = loadCheckpointOrder();
+    const dropped = order.splice(0, Math.max(0, count));
+    for (const key of dropped) {
+      try { sessionStorage.removeItem(key); } catch (_) { /* ignore */ }
+    }
+    saveCheckpointOrder(order);
+  }
   function readCheckpoint(key) {
     try {
-      const raw = GM_getValue(key, '');
+      const raw = sessionStorage.getItem(key);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       if (!parsed || Date.now() - Date.parse(parsed.cachedAt) > CHECKPOINT_MAX_AGE_MS) return null;
@@ -1187,46 +1277,89 @@
     } catch (_) { return null; }
   }
   function writeCheckpoint(key, value) {
-    // 体积帽（真实字节）：断点是分片识别文本，异常大的值不落盘（重跑该片即可），
-    // 避免同步 GM 桥被大写阻塞；正常分片几十 KB，256KB 帽只挡异常。
     let serialized;
     try { serialized = JSON.stringify({ value, cachedAt: new Date().toISOString() }); } catch (_) { return; }
     if (serializedSizeBytes(serialized) > 256 * 1024) return;
-    try { GM_setValue(key, serialized); } catch (_) { /* ignore */ }
+    try {
+      sessionStorage.setItem(key, serialized);
+    } catch (_) {
+      // 配额满时先淘汰最旧几片再重试，仍失败就放弃该片断点（不影响识别结果）。
+      evictOldestCheckpoints(5);
+      try { sessionStorage.setItem(key, serialized); } catch (_) { return; }
+    }
+    const order = loadCheckpointOrder().filter(k => k !== key);
+    order.push(key);
+    while (order.length > CHECKPOINT_MAX_ENTRIES) {
+      const dropped = order.shift();
+      try { sessionStorage.removeItem(dropped); } catch (_) { /* ignore */ }
+    }
+    saveCheckpointOrder(order);
   }
 
-  // 启动清扫过期断点：弃跑的断点原先要躺满 7 天 TTL 且一直撑大 GM_listValues
-  //（每次写缓存 idle 都要枚举一遍）。idle 分批删，15 键/帧。
   function sweepExpiredCheckpoints() {
-    if (typeof GM_listValues !== 'function' || typeof GM_deleteValue !== 'function') return;
     const run = () => {
-      try {
-        const stale = GM_listValues()
-          .filter(k => k.startsWith(CHECKPOINT_PREFIX))
-          .filter(k => {
-            try { return Date.now() - Date.parse(JSON.parse(GM_getValue(k, '{}')).cachedAt) > CHECKPOINT_MAX_AGE_MS; }
-            catch (_) { return true; } // 坏值一并清掉
-          });
-        let index = 0;
-        const drain = () => {
-          const until = Math.min(index + 15, stale.length);
-          for (; index < until; index += 1) {
-            try { GM_deleteValue(stale[index]); } catch (_) { /* ignore */ }
+      let order = loadCheckpointOrder();
+      if (!order.length) {
+        // 兼容没有索引的旧会话数据：只扫描一次。
+        try {
+          for (let i = 0; i < sessionStorage.length; i += 1) {
+            const key = sessionStorage.key(i);
+            if (key && key.startsWith(CHECKPOINT_PREFIX) && key !== CHECKPOINT_INDEX_KEY) order.push(key);
           }
-          if (index < stale.length) window.requestIdleCallback(drain, { timeout: 2000 });
-        };
-        if (stale.length) drain();
-      } catch (_) { /* ignore */ }
+        } catch (_) { /* 存储不可用时跳过 */ }
+      }
+      const stale = order.filter(key => {
+        try { return Date.now() - Date.parse(JSON.parse(sessionStorage.getItem(key) || '{}').cachedAt) > CHECKPOINT_MAX_AGE_MS; }
+        catch (_) { return true; }
+      });
+      let index = 0;
+      const drain = () => {
+        const until = Math.min(index + 5, stale.length);
+        for (; index < until; index += 1) {
+          try { sessionStorage.removeItem(stale[index]); } catch (_) { /* ignore */ }
+        }
+        const staleSet = new Set(stale);
+        saveCheckpointOrder(loadCheckpointOrder().filter(k => !staleSet.has(k)));
+        if (index < stale.length) window.requestIdleCallback(drain, { timeout: 2000 });
+      };
+      if (stale.length) drain();
     };
     if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 5000 });
     else window.setTimeout(run, 0);
   }
   function clearCheckpointsFor(videoKey, selHash) {
-    if (typeof GM_listValues !== 'function') return;
     const prefix = `${CHECKPOINT_PREFIX}${videoKey}|${selHash}|`;
-    for (const k of GM_listValues()) {
-      if (k.startsWith(prefix)) { try { GM_deleteValue(k); } catch (_) { /* ignore */ } }
+    const dropped = [];
+    for (let i = 0; i < sessionStorage.length; i += 1) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(prefix)) dropped.push(key);
     }
+    for (const key of dropped) {
+      try { sessionStorage.removeItem(key); } catch (_) { /* ignore */ }
+    }
+    const droppedSet = new Set(dropped);
+    saveCheckpointOrder(loadCheckpointOrder().filter(k => !droppedSet.has(k)));
+  }
+  function clearAllCheckpoints() {
+    let count = 0;
+    for (let i = sessionStorage.length - 1; i >= 0; i -= 1) {
+      const key = sessionStorage.key(i);
+      if (key && key.startsWith(CHECKPOINT_PREFIX) && key !== CHECKPOINT_INDEX_KEY) {
+        try { sessionStorage.removeItem(key); count++; } catch (_) { /* ignore */ }
+      }
+    }
+    saveCheckpointOrder([]);
+    // 兼容清理旧版本仍写在 GM 里的断点。
+    if (typeof GM_listValues === 'function' && typeof GM_deleteValue === 'function') {
+      try {
+        for (const key of GM_listValues()) {
+          if (key.startsWith(CHECKPOINT_PREFIX)) {
+            try { GM_deleteValue(key); count++; } catch (_) { /* ignore */ }
+          }
+        }
+      } catch (_) { /* ignore */ }
+    }
+    return count;
   }
 
   // ===== 本页执行的性能护栏：确保识别不会拖死页面 =====
@@ -1253,24 +1386,43 @@
   // 有界并发：在途总字节不超过预算，顺序由 index 保证
   async function mapWithBudget(iter, fn, budgetBytes) {
     const out = [];
+    const running = new Set();
     let inflight = 0;
     let index = 0;
     let pullDone = false;
     let error = null;
+    let pendingItem = null;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    const worker = async () => {
-      while (!pullDone && !error) {
-        while (inflight >= budgetBytes && !pullDone && !error) await sleep(60);
-        if (pullDone || error) return;
-        const r = await iter.next();
-        if (r.done) { pullDone = true; return; }
-        const idx = index++;
-        inflight += r.value.length;
-        try { out[idx] = await fn(r.value, idx); } catch (e) { error = e; }
-        finally { inflight -= r.value.length; }
+    while ((!pullDone && !error) || running.size) {
+      // 单调度器 + 单项预取：先拿到描述符的 total，再决定是否发任务，避免
+      // 两个 worker 同时 await iter.next() 后在计数前一起冲出预算。
+      if (!pendingItem && !pullDone && !error) {
+        const item = await iter.next();
+        if (item.done) pullDone = true;
+        else pendingItem = { value: item.value, idx: index++ };
       }
-    };
-    await Promise.all(Array.from({ length: 4 }, worker));
+      if (pendingItem && running.size < ASR_CONCURRENCY) {
+        const size = Math.max(0, Number(pendingItem.value?.total) || 0);
+        if (inflight + size <= budgetBytes || running.size === 0) {
+          const item = pendingItem;
+          pendingItem = null;
+          inflight += size;
+          let task;
+          task = Promise.resolve()
+            .then(() => fn(item.value, item.idx))
+            .then(value => { out[item.idx] = value; })
+            .catch(caught => { error = caught; })
+            .finally(() => {
+              inflight -= size;
+              running.delete(task);
+            });
+          running.add(task);
+          continue;
+        }
+      }
+      if (running.size) await Promise.race(running);
+      else if (!pullDone && !error) await sleep(60);
+    }
     if (error) throw error;
     return out;
   }
@@ -1510,7 +1662,7 @@
     if (!root) return null;
     try {
       for (const video of root.querySelectorAll('video')) {
-        if (video.getClientRects().length || video.offsetWidth || video.offsetHeight) return video;
+        if (video.offsetWidth || video.offsetHeight || video.getClientRects().length) return video;
       }
       // 防御新播放器把 video 放进 Shadow DOM 的情况；普通页面第一轮就能命中。
       for (const el of root.querySelectorAll('*')) {
@@ -1598,7 +1750,9 @@
   }
 
   let seekRequestSeq = 0;
+  let seekRetryTimer = 0;
   function seekPlayer(seconds) {
+    window.clearTimeout(seekRetryTimer);
     const requestId = ++seekRequestSeq;
     const target = clampSeekTarget(seconds);
     const deadline = Date.now() + 5000;
@@ -1616,7 +1770,7 @@
         seekActivePlayerOnce(target);
       }
       if (Date.now() >= deadline) return false;
-      window.setTimeout(tick, 200);
+      seekRetryTimer = window.setTimeout(tick, 200);
       return false;
     };
     return tick();
@@ -1636,15 +1790,22 @@
     return values.reduce((total, value) => total * 60 + value, 0);
   }
 
+  let urlTimestampCacheHref = '';
+  let urlTimestampCache = null;
   function getUrlTimestamp() {
+    const href = location.href;
+    if (href === urlTimestampCacheHref) return urlTimestampCache;
+    urlTimestampCacheHref = href;
+    urlTimestampCache = null;
     try {
-      const url = new URL(location.href);
+      const url = new URL(href);
       const hashMatch = url.hash.match(/(?:^#|[&?])t=([^&]+)/);
       const candidates = [url.searchParams.get('t'), hashMatch && hashMatch[1]];
       for (const raw of candidates) {
         const seconds = parseTimestampValue(raw);
         if (seconds !== null && seconds > 0) {
-          return { key: `${location.pathname}${url.search}${url.hash}`, seconds };
+          urlTimestampCache = { key: `${location.pathname}${url.search}${url.hash}`, seconds };
+          return urlTimestampCache;
         }
       }
     } catch (_) { /* 非标准 URL 环境忽略 */ }
@@ -1662,6 +1823,13 @@
     urlTimestampState = null;
   }
 
+  function scheduleUrlTimestampTick(delay = 500) {
+    const state = urlTimestampState;
+    if (!state) return;
+    window.clearTimeout(state.timer);
+    state.timer = window.setTimeout(tickUrlTimestampSeek, delay);
+  }
+
   function tickUrlTimestampSeek() {
     const state = urlTimestampState;
     if (!state) return;
@@ -1676,7 +1844,7 @@
     // 也会由 play/canplay 事件立即唤醒，不必等下一个轮询周期。
     if (!video || video.readyState < 1) {
       if (Date.now() >= state.deadline) cancelUrlTimestampSeek();
-      else state.timer = window.setTimeout(tickUrlTimestampSeek, 500);
+      else scheduleUrlTimestampTick(500);
       return;
     }
     const target = clampSeekTarget(state.seconds);
@@ -1709,7 +1877,7 @@
       cancelUrlTimestampSeek();
       return;
     }
-    state.timer = window.setTimeout(tickUrlTimestampSeek, 500);
+    scheduleUrlTimestampTick(500);
   }
 
   function scheduleUrlTimestampSeek() {
@@ -1745,9 +1913,9 @@
   function installUrlTimestampSeek() {
     window.addEventListener('popstate', scheduleUrlTimestampSeek);
     window.addEventListener('hashchange', scheduleUrlTimestampSeek);
-    for (const type of ['play', 'loadedmetadata', 'canplay']) {
+    for (const type of ['play', 'loadedmetadata', 'canplay', 'seeked', 'ended']) {
       window.addEventListener(type, () => {
-        if (urlTimestampState) tickUrlTimestampSeek();
+        if (urlTimestampState) scheduleUrlTimestampTick(0);
       }, true);
     }
     for (const method of ['pushState', 'replaceState']) {
@@ -1829,8 +1997,9 @@
     try { sessionStorage.setItem(SUBTITLE_LINES_INDEX_KEY, JSON.stringify(order)); } catch (_) { /* 忽略 */ }
     for (const key of dropped) {
       try { sessionStorage.removeItem(key); } catch (_) { /* 忽略 */ }
-      try { if (typeof GM_deleteValue === 'function') GM_deleteValue(key); } catch (_) { /* 忽略 */ }
-      memoryCache.delete(key);
+      // 字幕行自 v2.7.4 起只存会话层；旧 GM 残留由启动迁移统一清理，
+      // 不在播放/复制热路径里再穿一次同步 GM 桥。
+      deleteMemoryCache(key);
     }
   }
 
@@ -2470,7 +2639,7 @@
     cookieInput.addEventListener('input', input2cookie);
     langSelect.addEventListener('change', () => GM_setValue(ASR_LANGUAGE_SETTING, langSelect.value));
     ttlSelect.addEventListener('change', () => {
-      GM_setValue(CACHE_TTL_SETTING, Number(ttlSelect.value));
+      setCacheTtlMs(Number(ttlSelect.value));
       refreshCacheLine();
       showToast('缓存留存时间已更新');
     });
@@ -2611,9 +2780,9 @@
       GM_setValue(DEBUG_SETTING, checked === true);
       showToast(checked ? '调试日志已开启' : '调试日志已关闭');
     });
-    const commentRow = mkSwitchRow('评论复制', '在 B 站视频页评论区标题旁显示「复制评论区 / 复制评论和字幕」按钮（关闭后约 1.5s 内消失）', getCommentCopyEnabled(), checked => {
-      GM_setValue(COMMENT_COPY_SETTING, checked === true);
-      // 入口挂在评论区组件的 Shadow DOM 里，由 mountCommentButtons 的 1.5s 巡检
+    const commentRow = mkSwitchRow('评论复制', '在 B 站视频页评论区标题旁显示「复制评论区 / 复制评论和字幕」按钮（关闭后立即消失）', getCommentCopyEnabled(), checked => {
+      setCommentCopyEnabled(checked === true);
+      // 入口挂在评论区组件的 Shadow DOM 里，由 mountCommentButtons 的 3s 巡检
       // 按设置自动挂载/摘除，这里只存值即可，无需手动处理 DOM。
       showToast(checked ? '评论复制已开启：滚动到评论区，标题旁出现「复制评论区 / 复制评论和字幕」' : '评论复制已关闭');
     });
@@ -3344,15 +3513,26 @@
 
   function downloadByGM(url, onProgress) {
     return new Promise((resolve, reject) => {
-      GM_xmlhttpRequest({
+      let request;
+      request = GM_xmlhttpRequest({
         method: 'GET',
         url,
         timeout: 300000,
         responseType: 'arraybuffer',
-        onprogress: event => onProgress?.(event.loaded || 0, event.total || 0),
+        onprogress: event => {
+          onProgress?.(event.loaded || 0, event.total || 0);
+          if ((event.loaded || 0) > MAX_WHOLE_AUDIO_BYTES) {
+            try { request.abort(); } catch (_) { /* ignore */ }
+            reject(new Error('音频超过 512MB，已停止整片下载以避免内存溢出'));
+          }
+        },
         onload(response) {
           if (response.status < 200 || response.status >= 300) {
             reject(new Error(`油猴请求返回 HTTP ${response.status}`));
+            return;
+          }
+          if ((response.response?.byteLength || 0) > MAX_WHOLE_AUDIO_BYTES) {
+            reject(new Error('音频超过 512MB，已停止整片下载以避免内存溢出'));
             return;
           }
           resolve(new Uint8Array(response.response));
@@ -3376,7 +3556,11 @@
       throw error;
     }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return new Uint8Array(await response.arrayBuffer());
+    const declared = Number(response.headers.get('Content-Length')) || 0;
+    if (declared > MAX_WHOLE_AUDIO_BYTES) throw new Error('音频超过 512MB，已停止整片下载以避免内存溢出');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (bytes.byteLength > MAX_WHOLE_AUDIO_BYTES) throw new Error('音频超过 512MB，已停止整片下载以避免内存溢出');
+    return bytes;
   }
 
   // 优先油猴请求（可获取下载进度），失败后回退浏览器 fetch；每个地址都有备用 CDN。
@@ -3527,10 +3711,12 @@
   // 路径一：浏览器流式读取（首选，可实时上报识别进度）。
   async function transcribeChunkByFetch(endpoint, payload, apiKey, onDelta) {
     const controller = new AbortController();
+    // 超时必须覆盖响应头 + 整个 SSE body；原先 fetch 返回后立刻清 timer，
+    // 服务端发头后中途停住会让 reader.read() 永久等待并 retained 大 payload。
     const timer = window.setTimeout(() => controller.abort(), ASR_REQUEST_TIMEOUT_MS);
-    let response;
+    let reader = null;
     try {
-      response = await fetch(endpoint, {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -3541,26 +3727,25 @@
         cache: 'no-store',
         signal: controller.signal,
       });
-    } finally {
-      clearTimeout(timer);
-    }
-    if (!response.ok) throw new Error(`语音识别接口返回 HTTP ${response.status}`);
-    if (!response.body) throw new Error('语音识别接口不支持流式读取');
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    const parser = createSseParser(onDelta);
-    try {
+      if (!response.ok) throw new Error(`语音识别接口返回 HTTP ${response.status}`);
+      if (!response.body) throw new Error('语音识别接口不支持流式读取');
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      const parser = createSseParser(onDelta);
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
         parser.push(decoder.decode(value, { stream: true }));
       }
+      if (!parser.text) throw new Error('语音识别未返回文本');
+      return parser.text;
     } finally {
-      reader.releaseLock();
+      window.clearTimeout(timer);
+      if (reader) {
+        try { await reader.cancel(); } catch (_) { /* 已结束/已 abort */ }
+        try { reader.releaseLock(); } catch (_) { /* 已释放 */ }
+      }
     }
-    if (!parser.text) throw new Error('语音识别未返回文本');
-    return parser.text;
   }
 
   // 路径二：油猴特权请求（浏览器 fetch 因跨域/网络失败时兜底）。
@@ -3726,6 +3911,8 @@
     let streamDone = false;
     let runError = null;
     let totalChunks = 0;
+    let pendingBytes = 0;
+    let lastRangeIndex = -1;
     const transcribeOne = async (ri, idx, chunk) => {
       const ck = checkpointKey(videoKey, selHash, ri, idx);
       const cached = readCheckpoint(ck);
@@ -3747,6 +3934,7 @@
         }
         try { await transcribeOne(item.ri, item.idx, item.chunk); }
         catch (e) { runError = e; }
+        finally { pendingBytes -= item.chunk.length; }
       }
     };
     const workers = Promise.all([worker(), worker()]);
@@ -3757,6 +3945,7 @@
       b.parts = [];
       b.size = 0;
       pending.push({ ri, idx: counters[ri]++, chunk });
+      pendingBytes += chunk.length;
       totalChunks++;
     };
     try {
@@ -3764,12 +3953,21 @@
         f => stage('正在下载音频', f, ranges.length > 1 ? `已归入选中章节，共 ${ranges.length} 区间` : ''),
         stopAfterMs, hooks.refreshTrack)) {
         const ri = frag.timeMs == null ? -1 : rangeAt(frag.timeMs);
-        if (ri < 0) continue; // 未选中的时间区间：顺序读过但不缓存不识别
+        if (ri < 0) {
+          // 进入未选区间也立即收束上一章，避免大量短章节的音频一直驻留。
+          if (lastRangeIndex >= 0) pushChunk(lastRangeIndex);
+          lastRangeIndex = -1;
+          continue;
+        }
+        if (lastRangeIndex >= 0 && lastRangeIndex !== ri) pushChunk(lastRangeIndex);
+        lastRangeIndex = ri;
         const b = buffers[ri];
         b.parts.push(frag.data);
         b.size += frag.data.length;
         if (b.size >= MAX_AUDIO_CHUNK_BYTES) pushChunk(ri);
-        while (pending.length >= 3 && !runError) await new Promise(r => setTimeout(r, 80)); // 识别背压
+        while ((pending.length >= 3 || pendingBytes >= ASR_INFLIGHT_BUDGET) && !runError) {
+          await new Promise(r => setTimeout(r, 80));
+        }
         if (runError) break;
       }
       for (let ri = 0; ri < ranges.length; ri++) pushChunk(ri);
@@ -4614,8 +4812,15 @@
 
   
 
+  let hiddenStateCache = null;
   function isHidden() {
-    return localStorage.getItem(HIDDEN_KEY) === '1';
+    if (hiddenStateCache === null) hiddenStateCache = localStorage.getItem(HIDDEN_KEY) === '1';
+    return hiddenStateCache;
+  }
+  function setHidden(hidden) {
+    hiddenStateCache = hidden === true;
+    localStorage.setItem(HIDDEN_KEY, hiddenStateCache ? '1' : '0');
+    if (site === 'bilibili') mountCommentButtons();
   }
 
   // ===== 通义听悟（tingwu.aliyun.com）转写页适配 =====
@@ -5546,26 +5751,39 @@
   // 选集面板头部的“跨集复制”入口：多分P 或挂合集（ugc_season）的 /video/ 页显示
   // （B 站两类“视频选集”用的是同一套 .video-pod 组件）；页面重渲染/切换视频后由
   // 轻量巡检重建或摘除，不影响选集面板自身的交互。
+  let episodeEligibilityKey = '';
+  let episodeEligibilityState = null;
+  let episodeEligible = false;
   function mountEpisodeButton() {
     const existing = document.getElementById(EPISODE_BUTTON_ID);
     if (site !== 'bilibili' || !/\/video\//.test(location.pathname)) {
+      episodeEligibilityKey = '';
+      episodeEligibilityState = null;
+      episodeEligible = false;
       if (existing) existing.remove();
       return;
     }
     const videoData = unsafeWindowOrWindow().__INITIAL_STATE__?.videoData || {};
-    const pageCount = (videoData.pages || []).length;
-    // 合集：__INITIAL_STATE__ 里同样带 ugc_season.sections[].episodes[]，
-    // 页面数虽然只有 1，但合集集数 > 1 时同样挂出入口。
-    const seasonCount = Array.isArray(videoData.ugc_season?.sections)
-      ? videoData.ugc_season.sections.reduce((sum, section) => sum + (section.episodes || []).length, 0)
-      : 0;
-    if (pageCount <= 1 && seasonCount <= 1) {
+    const routeKey = `${location.pathname}${location.search}`;
+    // 合集/分P 列表只在视频状态对象或路由变化时计算一次，避免每轮巡检重新
+    // reduce 整个 sections[].episodes[]（课程合集可能有上百集）。
+    if (videoData !== episodeEligibilityState || routeKey !== episodeEligibilityKey) {
+      if (!videoData.bvid && !videoData.aid) return; // __INITIAL_STATE__ 尚未就绪
+      episodeEligibilityState = videoData;
+      episodeEligibilityKey = routeKey;
+      const pageCount = (videoData.pages || []).length;
+      const seasonCount = Array.isArray(videoData.ugc_season?.sections)
+        ? videoData.ugc_season.sections.reduce((sum, section) => sum + (section.episodes || []).length, 0)
+        : 0;
+      episodeEligible = pageCount > 1 || seasonCount > 1;
+    }
+    if (!episodeEligible) {
       if (existing) existing.remove();
       return;
     }
+    if (existing && existing.isConnected) return;
     const headerTop = document.querySelector('.video-pod .header-top');
     if (!headerTop) return;
-    if (existing && headerTop.contains(existing)) return;
     if (existing) existing.remove();
     const button = document.createElement('button');
     button.id = EPISODE_BUTTON_ID;
@@ -5761,7 +5979,7 @@
 
   // 评论区标题旁的入口：挂在 bili-comments → 头部渲染器 → #navbar 里（“评论 N” 标题
   // 与「最热/最新」同一行）。整条链路都在 B 站自己的 Shadow DOM 内，页面级 CSS 够不着，
-  // 全部内联样式；头部组件重渲染/切排序会把按钮冲掉，由 1.5s 巡检重建（同跨集入口）。
+  // 全部内联样式；头部组件重渲染/切排序会把按钮冲掉，由 3s 巡检重建（同跨集入口）。
   // 评论区入口单例：节点与监听器只创建一次，重渲染被 B 站冲掉后“重附同一节点”
   //（appendChild 已连接节点 = 移动，监听器全保留）。原先每次重建 4 元素 + 6 个
   // 监听器（最坏 0.67Hz），现在最坏只是零分配的一次 appendChild。
@@ -5818,16 +6036,18 @@
       commentEntrySingleton?.remove();
       return;
     }
+    // 已挂载时不再每轮穿越两层 Shadow DOM；只有节点被 B 站重渲染摘掉才重新定位。
+    const attached = commentEntrySingleton;
+    if (attached && attached.isConnected && attached.parentElement?.id === 'navbar') {
+      const want = isHidden() ? 'none' : 'flex';
+      if (attached.style.display !== want) attached.style.display = want;
+      return;
+    }
     const navbar = document.querySelector('bili-comments')?.shadowRoot
       ?.querySelector('bili-comments-header-renderer')?.shadowRoot?.querySelector('#navbar');
     if (!navbar) return;
-    const entry = commentEntrySingleton && commentEntrySingleton.isConnected === false
-      ? commentEntrySingleton
-      : (navbar.querySelector(`#${COMMENT_ENTRY_ID}`) || null);
+    const entry = navbar.querySelector(`#${COMMENT_ENTRY_ID}`) || null;
     if (entry && entry.isConnected && entry.parentElement === navbar) {
-      // 巡检同步「显示/隐藏页面按钮」。同值不写：往 B 站活跃布局树写 CSSOM 每次
-      // 都触发样式失效（实测同值 66µs/变更 213µs）。恢复值必须是 flex：置空会
-      // 清掉 cssText 里的 display:flex，两按钮会竖排堆叠。
       const want = isHidden() ? 'none' : 'flex';
       if (entry.style.display !== want) entry.style.display = want;
       return;
@@ -6105,104 +6325,119 @@
     return combined;
   }
 
-  {
-    GM_registerMenuCommand('跨集复制字幕（选集）', openCrossEpisodeCopy);
-    // 两个入口只在 B 站有意义：site gate 挡掉 YouTube/视频号/元宝页每 1.5s 的
-    // 空转（守卫虽快，但评论开关的 GM 读在 site 短路后才被跳过）。
-    if (site === 'bilibili') {
-      mountEpisodeButton();
-      // 评论复制入口在 B 站评论区组件的 Shadow DOM 里，组件重渲染会把按钮冲掉，
-      // 且 lazy-load 导致头部晚出现——与跨集入口共用一套 1.5s 巡检重建。
-      mountCommentButtons();
-      window.setInterval(() => {
-        try { mountEpisodeButton(); } catch (_) { /* 巡检失败不影响其他功能 */ }
-        try { mountCommentButtons(); } catch (_) { /* 同上 */ }
-      }, 1500);
-    }
-  }
-
-  {
-    GM_registerMenuCommand('复制当前视频全部字幕', copyAllSubtitles);
-    GM_registerMenuCommand('复制评论区（需在设置开启）', openCommentPanelOrGuide);
-    GM_registerMenuCommand('视频号转文字', openWxchannelsPanel);
-    GM_registerMenuCommand('上传音视频转文字', openUploadPanel);
-    GM_registerMenuCommand('设置（Key / 端点 / 调试 / 缓存）', () => openSettingsPanel());
-    GM_registerMenuCommand('显示/隐藏页面按钮', () => {
-      const hidden = !isHidden();
-      localStorage.setItem(HIDDEN_KEY, hidden ? '1' : '0');
-      const button = document.getElementById(BUTTON_ID);
-      if (button) button.dataset.hidden = String(hidden);
-      const controls = document.getElementById(CONTROLS_ID);
-      if (controls) controls.dataset.hidden = String(hidden);
-      const findListBtn = document.getElementById(FIND_LIST_BUTTON_ID);
-      if (findListBtn) findListBtn.dataset.hidden = String(hidden);
-      const clearBtn = document.getElementById(CLEAR_CACHE_BUTTON_ID);
-      if (clearBtn) clearBtn.dataset.hidden = String(hidden);
-    });
-    GM_registerMenuCommand('清除识别断点', () => {
-      if (typeof GM_listValues !== 'function') return;
-      let n = 0;
-      for (const k of GM_listValues()) {
-        if (k.startsWith(CHECKPOINT_PREFIX)) { try { GM_deleteValue(k); n++; } catch (_) { /* ignore */ } }
-      }
-      showToast(`已清除 ${n} 条识别断点`);
-    });
-
-    mountButton();
-    // 控件挂上后断开：documentElement+subtree 的常驻观察在高 churn 页面（元宝
-    // 对话流式渲染、YouTube）是纯录制税；挂载成功后再无摘除路径（隐藏走
-    // dataset），不需要继续观察。
-    const mountObserver = new MutationObserver(() => {
-      mountButton();
-      if (document.getElementById(CONTROLS_ID)) mountObserver.disconnect();
-    });
-    mountObserver.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-  }
-
-  // 通义听悟是单页应用：URL 变化不重跑脚本，用巡检 + MutationObserver 挂按钮。
-  if (site === 'tingwu') {
-    GM_registerMenuCommand('复制通义听悟转写', copyTingwuTranscript);
-    mountTingwuButton();
-    new MutationObserver(mountTingwuButton).observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-    });
-    window.setInterval(() => {
-      try { mountTingwuButton(); } catch (_) { /* 巡检失败不影响其他功能 */ }
-    }, 1500);
-  }
-
-  // 清理旧版写入的 GM 字幕行缓存（v2.7.4 起不再写 GM，旧条目留着只会拖慢读取）
-  migrateStaleGmLinesCache();
-  // 清扫过期 ASR 断点（弃跑的断点原先躺满 7 天并持续撑大 GM 键空间）
-  sweepExpiredCheckpoints();
-
-  // ===== 字幕检索（Ctrl/Cmd+F）=====
-  // 只在视频类页面接管，避免劫持 B 站首页/空间页等处的原生查找。
-  // capture 阶段注册，抢在 B 站播放器自己的快捷键之前。
+  // 时间戳定位必须抢在 B 站播放器之前：document-idle 时播放器可能已把越界
+  // t= 夹到 exact duration 并触发 ended/自动连播，随后 URL 被改成下一集。
   if (site === 'bilibili'
       && /\/video\/|\/list\/|\/bangumi\/play\/|\/medialist\/play\//.test(location.pathname)) {
     installUrlTimestampSeek();
-    GM_registerMenuCommand('字幕检索（Ctrl+F）', openSubtitleFind);
-    GM_registerMenuCommand('字幕列表（全部字幕）', () => openSubtitleFind());
+  }
 
-    const onSubtitleFindHotkey = e => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      if (String(e.key || '').toLowerCase() !== 'f') return;
-      // SPA 离开视频页后放行原生查找：注册条件只在加载时求值一次，
-      // 不复核会把首页/空间页的 Ctrl+F 也吞掉（打开面板后报“读取失败”）。
-      if (!/\/video\/|\/list\/|\/bangumi\/play\/|\/medialist\/play\//.test(location.pathname)) return;
-      // 面板已打开时，让输入框内部自行处理（全选等），不重复 preventDefault。
-      const inOurInput = e.target instanceof Element
-        && e.target.closest?.('#' + FIND_PANEL_HOST_ID) !== null;
-      if (inOurInput) return;
-      e.preventDefault();
-      e.stopPropagation();
-      openSubtitleFind();
-    };
-    window.addEventListener('keydown', onSubtitleFindHotkey, true);
+  function initUi() {
+    {
+      GM_registerMenuCommand('跨集复制字幕（选集）', openCrossEpisodeCopy);
+      // 两个入口只在 B 站有意义：site gate 挡掉 YouTube/视频号/元宝页每 3s 的
+      // 空转（守卫虽快，但评论开关的 GM 读在 site 短路后才被跳过）。
+      if (site === 'bilibili') {
+        mountEpisodeButton();
+        // 评论复制入口在 B 站评论区组件的 Shadow DOM 里，组件重渲染会把按钮冲掉，
+        // 且 lazy-load 导致头部晚出现——与跨集入口共用一套 3s 巡检重建。
+        mountCommentButtons();
+        const runMountChecks = () => {
+          if (document.hidden) return;
+          try { mountEpisodeButton(); } catch (_) { /* 巡检失败不影响其他功能 */ }
+          try { mountCommentButtons(); } catch (_) { /* 同上 */ }
+        };
+        window.setInterval(runMountChecks, 3000);
+        window.addEventListener('visibilitychange', () => {
+          if (!document.hidden) runMountChecks();
+        });
+      }
+    }
+
+    {
+      GM_registerMenuCommand('复制当前视频全部字幕', copyAllSubtitles);
+      GM_registerMenuCommand('复制评论区（需在设置开启）', openCommentPanelOrGuide);
+      GM_registerMenuCommand('视频号转文字', openWxchannelsPanel);
+      GM_registerMenuCommand('上传音视频转文字', openUploadPanel);
+      GM_registerMenuCommand('设置（Key / 端点 / 调试 / 缓存）', () => openSettingsPanel());
+      GM_registerMenuCommand('显示/隐藏页面按钮', () => {
+        const hidden = !isHidden();
+        setHidden(hidden);
+        const button = document.getElementById(BUTTON_ID);
+        if (button) button.dataset.hidden = String(hidden);
+        const controls = document.getElementById(CONTROLS_ID);
+        if (controls) controls.dataset.hidden = String(hidden);
+        const findListBtn = document.getElementById(FIND_LIST_BUTTON_ID);
+        if (findListBtn) findListBtn.dataset.hidden = String(hidden);
+        const clearBtn = document.getElementById(CLEAR_CACHE_BUTTON_ID);
+        if (clearBtn) clearBtn.dataset.hidden = String(hidden);
+      });
+      GM_registerMenuCommand('清除识别断点', () => {
+        const count = clearAllCheckpoints();
+        showToast(`已清除 ${count} 条识别断点`);
+      });
+
+      mountButton();
+      // 控件挂上后断开：documentElement+subtree 的常驻观察在高 churn 页面（元宝
+      // 对话流式渲染、YouTube）是纯录制税；挂载成功后再无摘除路径（隐藏走
+      // dataset），不需要继续观察。
+      const mountObserver = new MutationObserver(() => {
+        mountButton();
+        if (document.getElementById(CONTROLS_ID)) mountObserver.disconnect();
+      });
+      mountObserver.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    }
+
+    // 通义听悟是单页应用：URL 变化不重跑脚本，用巡检 + MutationObserver 挂按钮。
+    if (site === 'tingwu') {
+      GM_registerMenuCommand('复制通义听悟转写', copyTingwuTranscript);
+      mountTingwuButton();
+      new MutationObserver(mountTingwuButton).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+      window.setInterval(() => {
+        try { mountTingwuButton(); } catch (_) { /* 巡检失败不影响其他功能 */ }
+      }, 1500);
+    }
+
+    // 清理旧版写入的 GM 字幕行缓存（v2.7.4 起不再写 GM，旧条目留着只会拖慢读取）
+    migrateStaleGmLinesCache();
+    // 清扫过期 ASR 断点（弃跑的断点原先躺满 7 天并持续撑大 GM 键空间）
+    sweepExpiredCheckpoints();
+
+    // ===== 字幕检索（Ctrl/Cmd+F）=====
+    // 只在视频类页面接管，避免劫持 B 站首页/空间页等处的原生查找。
+    // capture 阶段注册，抢在 B 站播放器自己的快捷键之前。
+    if (site === 'bilibili'
+        && /\/video\/|\/list\/|\/bangumi\/play\/|\/medialist\/play\//.test(location.pathname)) {
+      GM_registerMenuCommand('字幕检索（Ctrl+F）', openSubtitleFind);
+      GM_registerMenuCommand('字幕列表（全部字幕）', () => openSubtitleFind());
+
+      const onSubtitleFindHotkey = e => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        if (String(e.key || '').toLowerCase() !== 'f') return;
+        // SPA 离开视频页后放行原生查找：注册条件只在加载时求值一次，
+        // 不复核会把首页/空间页的 Ctrl+F 也吞掉（打开面板后报“读取失败”）。
+        if (!/\/video\/|\/list\/|\/bangumi\/play\/|\/medialist\/play\//.test(location.pathname)) return;
+        // 面板已打开时，让输入框内部自行处理（全选等），不重复 preventDefault。
+        const inOurInput = e.target instanceof Element
+          && e.target.closest?.('#' + FIND_PANEL_HOST_ID) !== null;
+        if (inOurInput) return;
+        e.preventDefault();
+        e.stopPropagation();
+        openSubtitleFind();
+      };
+      window.addEventListener('keydown', onSubtitleFindHotkey, true);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initUi, { once: true });
+  } else {
+    initUi();
   }
 })();

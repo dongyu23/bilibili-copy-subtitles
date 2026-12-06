@@ -1,7 +1,7 @@
 # Bilibili / YouTube / 视频号 / 通义听悟 一键复制全部字幕
 
 [![Tampermonkey](https://img.shields.io/badge/Tampermonkey-用户脚本-00485b?logo=tampermonkey)](https://www.tampermonkey.net/)
-[![Version](https://img.shields.io/badge/version-2.9.9-00aeec)](./bilibili-copy-subtitles.user.js)
+[![Version](https://img.shields.io/badge/version-2.10.0-00aeec)](./bilibili-copy-subtitles.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 一个轻量的油猴脚本，同时支持 **Bilibili**、**YouTube**、**微信视频号** 和 **通义听悟**。打开有字幕的视频，点击页面左下角的 **复制全部字幕**，即可把整理后的纯文字字幕复制到剪贴板；视频号则通过分享链接把视频语音转成文字；通义听悟则在转写详情页一键复制整篇转写稿。
@@ -741,6 +741,14 @@ https://tingwu.aliyun.com/*
 - **三路子智能体审查修复**：P1（识别后 `render()`→`runSearch()`，历史检索词下不再误显“没有匹配”）、P2（置顶口径/去重/按页容错/回填 prune/测试路径）、P3（title 文案、死常量、allowed 提前、运行中 Esc 取消、楼中楼页数上限、ps 常量）；审查同时发现并修复“limit=0 时服务端持续返满页会无限翻页”的隐患（新增 total 兜底）。
 - **验证**（IAB 真实网络）：无字幕视频 Ctrl+F 直接列出 3 句伪时间行（12301s 精确均摊）；输入“线代”`1/1 命中`；有字幕视频打开即 235 条全量、输入筛选、清空回全量；评论区双按钮真实复制 31,525/40,480 字符（无字幕/有字幕两分支）。
 - **单测**：新增 comment-copy.test.js 30 组（置顶去重/不占额度/按页容错/首页失败/silent/截断文案）、subtitle-find.test.js 补 5 组分句用例；仓库累计 20+33+46+20+30 = 149 组断言全过。
+
+`2.10.0`（长视频卡顿性能根治）：
+
+- **播放热路径**：评论开关、缓存 TTL、页面隐藏状态全部内存化；B 站巡检从 1.5s 降到 3s，隐藏标签页直接跳过；合集集数按状态对象/路由缓存，已挂载评论入口不再每轮穿越 Shadow DOM。
+- **时间戳定位**：脚本改为 `document-start` 执行，UI 初始化延后到 `DOMContentLoaded`，在 B 站播放器处理越界 `t=` 前抢占定位；`play` / `loadedmetadata` / `canplay` / `seeked` / `ended` 与轮询共用同一个定时器，消除重叠定时器链，并阻止越界时间戳触发 `ended` 后自动连播；URL 解析结果按 href 缓存。
+- **内存**：LRU 同时受 48 条与 16MB 字节帽约束，单条超过 4MB 不缓存；字幕行淘汰不再调用同步 `GM_deleteValue`；GM 持久化改为真正的队列，每次 idle 最多 2 次写入。
+- **ASR**：修复 `mapWithBudget` 对 `{total, materialize}` 描述符计入 `undefined` 导致字节预算变 `NaN` 的根因，并限制为 3 并发；分片从 12MB 降到 8MB；Range 强制校验 206/Content-Range，防止 CDN 忽略 Range 时把整条音轨读进内存；章节切换立即收束上一章音频；SSE 超时覆盖整个 body；断点改存 sessionStorage 并加 128 条索引帽。
+- **验证**：新增 `perf-regression.test.js` 24 组、`subtitle-seek.test.js` 增至 38 组；模拟每次 `GM_getValue` 阻塞 5ms 的 15 秒播放中，旧版触发 10 次同步桥，新版 0 次，帧间隔 p95 均为约 16.7ms。
 
 `2.9.9`（越界时间戳不再从头播放）：
 

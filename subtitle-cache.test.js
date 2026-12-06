@@ -1,9 +1,10 @@
 // 字幕行紧凑序列化 + 缓存淘汰的单测
 // 运行：node subtitle-cache.test.js
 const fs = require('fs');
+const path = require('path');
 
 const SCRIPT = process.env.BCS_SCRIPT
-  || '/Users/jinzihan/.zcode/workspace/draft-cd30c590-2277-4c95-9cc1-48e10c14d4e3/bilibili-copy-subtitles/bilibili-copy-subtitles.user.js';
+  || path.join(__dirname, 'bilibili-copy-subtitles.user.js');
 const src = fs.readFileSync(SCRIPT, 'utf8');
 
 // 抽出 const 箭头函数（escapeSubtitleText 等）与 function 声明
