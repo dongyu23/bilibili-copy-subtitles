@@ -1,7 +1,7 @@
 # Bilibili / YouTube / 视频号 / 通义听悟 一键复制全部字幕
 
 [![Tampermonkey](https://img.shields.io/badge/Tampermonkey-用户脚本-00485b?logo=tampermonkey)](https://www.tampermonkey.net/)
-[![Version](https://img.shields.io/badge/version-2.10.0-00aeec)](./bilibili-copy-subtitles.user.js)
+[![Version](https://img.shields.io/badge/version-2.11.0-00aeec)](./bilibili-copy-subtitles.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 一个轻量的油猴脚本，同时支持 **Bilibili**、**YouTube**、**微信视频号** 和 **通义听悟**。打开有字幕的视频，点击页面左下角的 **复制全部字幕**，即可把整理后的纯文字字幕复制到剪贴板；视频号则通过分享链接把视频语音转成文字；通义听悟则在转写详情页一键复制整篇转写稿。
@@ -14,6 +14,7 @@
 - [安装](#安装)
 - [使用](#使用)
 - [功能](#功能)
+- [浏览器 AI 直接读取字幕（v2.11.0）](#浏览器-ai-直接读取字幕v2110)
 - [字幕选择规则](#字幕选择规则)
 - [按章节复制](#按章节复制)
 - [跨集复制（按选集）](#跨集复制按选集)
@@ -40,6 +41,7 @@
 - **断点续传**：分片级 checkpoint 写入扩展存储，中断后重跑自动跳过已完成分片；油猴菜单可一键清除断点。
 - **本页执行 + 内存护栏**：流式分段把内存压到与视频长度无关的低位；另有堆内存看门狗（占用超 60% 暂停等待回收、超 80% 主动中止保护页面），分片间主动让出主线程，识别期间页面保持响应。
 - **有界并发**：在途分片总字节设上限，大片自动降并发。
+- **浏览器 AI 可读字幕**：复用现有 B 站字幕与语音识别结果，把完整纯文本写入视觉离屏、DOM 仍可见的节点；用户看不到，依赖整页 DOM 的 AI 助手可以直接读取。
 
 ## 安装
 
@@ -47,9 +49,16 @@
 
 ### 一键安装
 
-[点击安装脚本](https://raw.githubusercontent.com/dongyu23/bilibili-copy-subtitles/main/bilibili-copy-subtitles.user.js)
+[点击安装当前 v2.11.0 脚本](./bilibili-copy-subtitles.user.js?raw=true)
 
 Tampermonkey 打开安装确认页后，点击“安装”即可。脚本后续可以通过脚本管理器自动检查更新。
+
+### 直接下载
+
+- [下载 v2.11.0 油猴脚本](./bilibili-copy-subtitles.user.js?raw=true)
+- [下载 v2.11.0 离线包（脚本 + README）](./releases/bilibili-copy-subtitles-v2.11.0.zip)
+
+如果浏览器把脚本当作纯文本打开，右键选择“网页另存为”，保存为 `bilibili-copy-subtitles.user.js` 后按下方手动安装步骤导入。
 
 ### 手动安装
 
@@ -78,6 +87,22 @@ v2.7.4 起字幕行缓存只存会话级（不写 GM 持久层），启动时脚
 YouTube 链路通过 YouTube 官方的 InnerTube 播放器接口读取字幕轨与音频直链，无需登录；个别视频可能受所在网络环境能否访问 YouTube 影响。B 站链路不变，部分视频只有登录后才能读取字幕列表。
 
 视频号链路见下文「视频号转文字」：点左下角的 **视频号转文字** 按钮，粘贴分享链接即可。想转写本地文件（比如用其它工具下载的视频、录音），点 **上传转文字** 选择文件即可，走同一套识别链路。页面左下角还有一个不显眼的齿轮按钮（⚙，鼠标悬停才清晰），点击或从 Tampermonkey 菜单「设置」进入集中设置面板，管理 API Key、识别端点与语言、调试开关、元宝 Cookie 和缓存留存时间。
+
+## 浏览器 AI 直接读取字幕（v2.11.0）
+
+适用于通过“整页可见 DOM 文本”读取网页的浏览器 AI 助手：
+
+1. 在 B 站视频页正常点击一次 **复制全部字幕**、**字幕列表**，或让跨集复制处理到当前集。
+2. 脚本复用刚才已经获取到的完整字幕，自动在页面中写入 `bili-ai-readable-subtitle` 节点。
+3. 该节点通过 `left:-10000px` 移到视口外，用户看不到，也不遮挡视频；但保持 `display:block`、`visibility:visible`、`opacity:1`，因此整页 DOM 文本提取仍能读到。
+4. 字幕前带有 `=== 浏览器 AI 可读完整字幕 ===`、来源（B站原有字幕/语音识别字幕）和 `bvid:cid` 标识，AI 可以精准定位。
+5. 切换分 P 时按 `bvid:cid` 隔离；刷新页面后会从现有字幕/识别缓存恢复，不重新请求。
+
+B 站原有字幕（含 AI/CC 轨道）和 StepFun 语音识别结果共用同一个出口。平台有字幕时仍优先使用平台字幕，不重复识别。
+
+**性能边界**：不新增网络请求、定时器或 `MutationObserver`，只复用脚本原有的 3 秒 B 站巡检做一次缓存回填。首次没有缓存时不会自动抓取，需要先触发一次现有字幕功能；这是“零新增请求”和“打开页面即自动可用”之间的必要取舍。超长视频仍可能受到 AI 助手整页文本长度上限的约束。
+
+不要把它改成 `display:none`、`visibility:hidden`、`opacity:0` 或 `aria-hidden="true"`，否则依赖可见 DOM 的 AI 通道会把它过滤掉。
 
 ## 功能
 
