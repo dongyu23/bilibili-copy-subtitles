@@ -1,4 +1,4 @@
-// v2.12.0 festival 页适配与回归测试
+// v2.12.1 festival 页适配与回归测试
 // 运行：node festival-adaptation.test.js
 const assert = require('assert');
 const fs = require('fs');
@@ -97,20 +97,69 @@ test('普通视频页读取逻辑保持兼容', () => {
   });
 });
 
-test('主世界安装标记防止重复初始化', () => {
+test('sessionStorage 标记防止跨隔离世界重复初始化', () => {
   assert(src.includes('hostWindow.__biliCopySubtitlesInstalled'));
-  assert(src.includes('if (hostWindow.__biliCopySubtitlesInstalled) return;'));
+  assert(src.includes("sessionStorage.getItem(installMarkerKey) === '1'"));
+  assert(src.includes("sessionStorage.setItem(installMarkerKey, '1')"));
+  assert(src.includes('if (alreadyInstalled || hostWindow.__biliCopySubtitlesInstalled) return;'));
 });
 
 test('现有巡检会补挂被重渲染摘掉的控件', () => {
   assert(src.includes('try { mountButton(); } catch (_)'));
 });
 
-test('festival 顶栏守护存在且只在 festival 生效', () => {
-  assert(src.includes("location.pathname.startsWith('/festival/')"));
-  assert(src.includes("header.style.setProperty('display', 'block', 'important')"));
-  assert(src.includes("header.style.setProperty('visibility', 'visible', 'important')"));
-  assert(src.includes("header.style.setProperty('opacity', '1', 'important')"));
+test('festival 只拦截自动 scrollTo(0,273)，其他滚动透传', () => {
+  const code = extractFunction('installFestivalPlayerGuards');
+  const calls = [];
+  const pageWindow = {
+    scrollTo: (...args) => calls.push(args),
+    nano: null,
+    setInterval: () => 1,
+    clearInterval: () => {},
+  };
+  const site = 'bilibili';
+  const location = { pathname: '/festival/27kaoyanshangan' };
+  const unsafeWindowOrWindow = () => pageWindow;
+  eval(`(${code})`)();
+  pageWindow.scrollTo(0, 273);
+  pageWindow.scrollTo(0, 100);
+  pageWindow.scrollTo({ top: 273, left: 0 });
+  pageWindow.scrollTo({ top: 100 });
+  assert.deepStrictEqual(calls, [[0, 100], [{ top: 100 }]]);
+});
+
+test('同视频冗余 reload 被跳过，不同视频仍透传', () => {
+  const code = extractFunction('installFestivalPlayerGuards');
+  const reloadCalls = [];
+  const player = {
+    getManifest: () => ({ aid: 1, cid: 2, bvid: 'BV1' }),
+    reload: function (...args) {
+      reloadCalls.push(args);
+      return 'original-reload-result';
+    },
+  };
+  const pageWindow = {
+    scrollTo: () => {},
+    nano: null,
+    setInterval: () => 1,
+    clearInterval: () => {},
+  };
+  const site = 'bilibili';
+  const location = { pathname: '/festival/27kaoyanshangan' };
+  const unsafeWindowOrWindow = () => pageWindow;
+  eval(`(${code})`)();
+  pageWindow.nano = { createPlayer: () => player };
+  assert.strictEqual(pageWindow.nano.createPlayer({}), player);
+  const sameResult = player.reload({ aid: 1, cid: 2, bvid: 'BV1' });
+  assert.strictEqual(typeof sameResult.then, 'function');
+  assert.strictEqual(reloadCalls.length, 0);
+  const differentResult = player.reload({ aid: 1, cid: 3, bvid: 'BV1' });
+  assert.strictEqual(differentResult, 'original-reload-result');
+  assert.strictEqual(reloadCalls.length, 1);
+  player.getManifest = () => null;
+  pageWindow.__INITIAL_STATE__ = { videoInfo: { aid: 1, cid: 2, bvid: 'BV1' } };
+  player.reload({ aid: 1, cid: 2, bvid: 'BV1' });
+  assert.strictEqual(reloadCalls.length, 1);
 });
 
 console.log(`\n${passed} 组断言全部通过`);

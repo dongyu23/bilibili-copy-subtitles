@@ -1,7 +1,7 @@
 # Bilibili / YouTube / 视频号 / 通义听悟 一键复制全部字幕
 
 [![Tampermonkey](https://img.shields.io/badge/Tampermonkey-用户脚本-00485b?logo=tampermonkey)](https://www.tampermonkey.net/)
-[![Version](https://img.shields.io/badge/version-2.12.0-00aeec)](./bilibili-copy-subtitles.user.js)
+[![Version](https://img.shields.io/badge/version-2.12.1-00aeec)](./bilibili-copy-subtitles.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 一个轻量的油猴脚本，同时支持 **Bilibili**、**YouTube**、**微信视频号** 和 **通义听悟**。打开有字幕的视频，点击页面左下角的 **复制全部字幕**，即可把整理后的纯文字字幕复制到剪贴板；视频号则通过分享链接把视频语音转成文字；通义听悟则在转写详情页一键复制整篇转写稿。
@@ -42,7 +42,7 @@
 - **本页执行 + 内存护栏**：流式分段把内存压到与视频长度无关的低位；另有堆内存看门狗（占用超 60% 暂停等待回收、超 80% 主动中止保护页面），分片间主动让出主线程，识别期间页面保持响应。
 - **有界并发**：在途分片总字节设上限，大片自动降并发。
 - **浏览器 AI 可读字幕**：复用现有 B 站字幕与语音识别结果，把完整纯文本写入视觉离屏、DOM 仍可见的节点；用户看不到，依赖整页 DOM 的 AI 助手可以直接读取。
-- **festival 活动页适配**：支持 B 站 `/festival/*` 活动标签页，兼容活动页的 `videoInfo` 状态与 `?bvid=` 参数；控件被重渲染摘掉后自动补挂，非全屏状态下顶栏保持可见。
+- **festival 活动页适配**：支持 B 站 `/festival/*` 活动标签页，兼容活动页的 `videoInfo` 状态与 `?bvid=` 参数；跳过同视频参数的冗余 `player.reload()`，拦截宽屏模式自动执行的 `scrollTo(0,273)`，避免顶栏被滚出视口；控件被重渲染摘掉后自动补挂。
 
 ## 安装
 
@@ -50,14 +50,14 @@
 
 ### 一键安装
 
-[点击安装当前 v2.12.0 脚本](./bilibili-copy-subtitles.user.js?raw=true)
+[点击安装当前 v2.12.1 脚本](./bilibili-copy-subtitles.user.js?raw=true)
 
 Tampermonkey 打开安装确认页后，点击“安装”即可。脚本后续可以通过脚本管理器自动检查更新。
 
 ### 直接下载
 
-- [下载 v2.12.0 油猴脚本](./bilibili-copy-subtitles.user.js?raw=true)
-- [下载 v2.12.0 离线包（脚本 + README）](./releases/bilibili-copy-subtitles-v2.12.0.zip)
+- [下载 v2.12.1 油猴脚本](./bilibili-copy-subtitles.user.js?raw=true)
+- [下载 v2.12.1 离线包（脚本 + README）](./releases/bilibili-copy-subtitles-v2.12.1.zip)
 
 如果浏览器把脚本当作纯文本打开，右键选择“网页另存为”，保存为 `bilibili-copy-subtitles.user.js` 后按下方手动安装步骤导入。
 
@@ -798,6 +798,14 @@ https://tingwu.aliyun.com/*
 - 新增 `festival-adaptation.test.js` 7 组断言全部通过：festival 匹配、统一路径正则、`videoInfo`/查询参数读取、普通视频页兼容、防重复初始化、控件补挂、顶栏守护。
 - 既有测试套件全部通过：AI 可读字幕 18 项、评论复制 30 项、跨集/合集 20 项、性能回归 24 项、字幕缓存 20 项、字幕检索 33 项、时间戳定位 38 项、请求层 46 项、拼接验证 8 项。
 - 真实 festival 页面注入验证：控件正常挂载；手动隐藏顶栏后自动恢复；手动移除控件后 3 秒内重新挂载；播放器请求数量与未修改时一致。验证全程暂停并静音，未让视频实际播放或出声。
+
+### v2.12.1 festival 根因修复
+
+- **重复加载根因**：festival 活动页在 `initPlayer()` 创建并连接播放器后，`onActivityKey()` 又以相同 `aid/cid/bvid` 调用一次 `player.reload()`。脚本现在包装 `nano.createPlayer`，仅跳过参数完全相同的冗余 reload；不同视频仍正常透传。
+- **顶栏消失根因**：festival 的 `wideHandler()` 自动执行 `scrollTo(0,273)`，且顶栏配置为 `disableSticky:true`，因此顶栏被滚出视口。脚本只拦截这一处自动滚动，用户手动滚动不受影响。
+- **防重复初始化增强**：安装标记改用跨隔离世界共享的 `sessionStorage`，并在 `pagehide` 时清理，避免 ScriptCat 重复注入造成重复注册。
+- **测试**：`festival-adaptation.test.js` 8 组断言全部通过，覆盖相同/不同视频 reload、自动滚动拦截、普通滚动透传、`videoInfo` 读取和防重复初始化；完整回归套件 245 项全部通过。
+- 按用户要求，本轮只读取 festival 页面公开代码并修改仓库，未操作或自动化 Chrome。
 
 ```powershell
 node --check .\bilibili-copy-subtitles.user.js
