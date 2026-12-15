@@ -116,22 +116,23 @@ function check(name, ok, detail) {
 
   // ===== 二、挂载条件 mountEpisodeButton：DOM 桩探针 =====
   console.log('--- mountEpisodeButton：挂载门槛 ---');
-  const mountEpisodeButton = new Function('site', 'location', 'unsafeWindowOrWindow', 'document', 'EPISODE_BUTTON_ID',
+  const mountEpisodeButton = new Function('site', 'location', 'unsafeWindowOrWindow', 'document', 'EPISODE_BUTTON_ID', 'CONTROLS_ID', 'openCrossEpisodeCopy',
     "let episodeEligibilityKey = ''; let episodeEligibilityState = null; let episodeEligible = false;\n"
     + extractFunction('mountEpisodeButton') + '\nreturn mountEpisodeButton;');
   const runMount = ({ pages, season, pathname = '/video/BV1aeUWYUEiT/' }) => {
     const probed = [];
+    const controls = { appendChild: node => probed.push(node.id) };
     const doc = {
-      getElementById: () => null,
-      querySelector: sel => { probed.push(sel); return null; }, // 通过页数门槛才会来查 header-top
+      getElementById: id => id === 'test-controls' ? controls : null,
+      querySelector: () => null,
       createElement: () => ({ style: {}, addEventListener: () => {}, appendChild: () => {} }),
     };
     mountEpisodeButton('bilibili', { pathname },
       () => ({ __INITIAL_STATE__: { videoData: { bvid: 'BV1aeUWYUEiT', pages, ...(season ? { ugc_season: season } : {}) } } }),
-      doc, 'test-episode-button')();
-    return probed.includes('.video-pod .header-top');
+      doc, 'test-episode-button', 'test-controls', () => {})();
+    return probed.includes('test-episode-button');
   };
-  check('合集页（pages=1 + season 5 集）：通过门槛（去挂 header-top）',
+  check('合集页（pages=1 + season 5 集）：通过门槛（挂到 controls）',
     runMount({ pages: SINGLE_PAGE, season: seasonOf(SEASON_SECTIONS) }) === true);
   check('单P无合集：不挂（门槛拦下）', runMount({ pages: SINGLE_PAGE, season: undefined }) === false);
   check('多分P无合集：照常挂（不回归）',
