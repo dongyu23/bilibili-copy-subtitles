@@ -1,7 +1,7 @@
 # Bilibili / YouTube / 视频号 / 通义听悟 一键复制全部字幕
 
 [![Tampermonkey](https://img.shields.io/badge/Tampermonkey-用户脚本-00485b?logo=tampermonkey)](https://www.tampermonkey.net/)
-[![Version](https://img.shields.io/badge/version-2.11.0-00aeec)](./bilibili-copy-subtitles.user.js)
+[![Version](https://img.shields.io/badge/version-2.12.0-00aeec)](./bilibili-copy-subtitles.user.js)
 [![License](https://img.shields.io/badge/license-MIT-green)](./LICENSE)
 
 一个轻量的油猴脚本，同时支持 **Bilibili**、**YouTube**、**微信视频号** 和 **通义听悟**。打开有字幕的视频，点击页面左下角的 **复制全部字幕**，即可把整理后的纯文字字幕复制到剪贴板；视频号则通过分享链接把视频语音转成文字；通义听悟则在转写详情页一键复制整篇转写稿。
@@ -42,6 +42,7 @@
 - **本页执行 + 内存护栏**：流式分段把内存压到与视频长度无关的低位；另有堆内存看门狗（占用超 60% 暂停等待回收、超 80% 主动中止保护页面），分片间主动让出主线程，识别期间页面保持响应。
 - **有界并发**：在途分片总字节设上限，大片自动降并发。
 - **浏览器 AI 可读字幕**：复用现有 B 站字幕与语音识别结果，把完整纯文本写入视觉离屏、DOM 仍可见的节点；用户看不到，依赖整页 DOM 的 AI 助手可以直接读取。
+- **festival 活动页适配**：支持 B 站 `/festival/*` 活动标签页，兼容活动页的 `videoInfo` 状态与 `?bvid=` 参数；控件被重渲染摘掉后自动补挂，非全屏状态下顶栏保持可见。
 
 ## 安装
 
@@ -49,14 +50,14 @@
 
 ### 一键安装
 
-[点击安装当前 v2.11.0 脚本](./bilibili-copy-subtitles.user.js?raw=true)
+[点击安装当前 v2.12.0 脚本](./bilibili-copy-subtitles.user.js?raw=true)
 
 Tampermonkey 打开安装确认页后，点击“安装”即可。脚本后续可以通过脚本管理器自动检查更新。
 
 ### 直接下载
 
-- [下载 v2.11.0 油猴脚本](./bilibili-copy-subtitles.user.js?raw=true)
-- [下载 v2.11.0 离线包（脚本 + README）](./releases/bilibili-copy-subtitles-v2.11.0.zip)
+- [下载 v2.12.0 油猴脚本](./bilibili-copy-subtitles.user.js?raw=true)
+- [下载 v2.12.0 离线包（脚本 + README）](./releases/bilibili-copy-subtitles-v2.12.0.zip)
 
 如果浏览器把脚本当作纯文本打开，右键选择“网页另存为”，保存为 `bilibili-copy-subtitles.user.js` 后按下方手动安装步骤导入。
 
@@ -367,6 +368,7 @@ B 站视频带有章节信息（进度条上可见的分段，且不少于 2 个
 
 ```text
 https://www.bilibili.com/video/*
+https://www.bilibili.com/festival/*
 https://www.bilibili.com/list/*
 https://www.bilibili.com/bangumi/play/*
 https://www.bilibili.com/medialist/play/*
@@ -790,8 +792,16 @@ https://tingwu.aliyun.com/*
 
 ## 开发检查
 
+### v2.12.0 festival 适配验证
+
+- `node --check` 通过。
+- 新增 `festival-adaptation.test.js` 7 组断言全部通过：festival 匹配、统一路径正则、`videoInfo`/查询参数读取、普通视频页兼容、防重复初始化、控件补挂、顶栏守护。
+- 既有测试套件全部通过：AI 可读字幕 18 项、评论复制 30 项、跨集/合集 20 项、性能回归 24 项、字幕缓存 20 项、字幕检索 33 项、时间戳定位 38 项、请求层 46 项、拼接验证 8 项。
+- 真实 festival 页面注入验证：控件正常挂载；手动隐藏顶栏后自动恢复；手动移除控件后 3 秒内重新挂载；播放器请求数量与未修改时一致。验证全程暂停并静音，未让视频实际播放或出声。
+
 ```powershell
 node --check .\bilibili-copy-subtitles.user.js
+node .\festival-adaptation.test.js
 ```
 
 提交问题时，请附上脚本版本、视频链接、页面提示，以及浏览器和脚本管理器版本。请勿公开账号 Cookie 或其他登录凭据。
